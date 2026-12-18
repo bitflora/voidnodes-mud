@@ -149,7 +149,7 @@ def parse(raw_input):
 
     if verb == "tie" and args[:2] == ["rope", "to"] and len(args) > 2:
         return "use", ["rope", "on"] + args[2:]
-    if verb == "pull" and args in (["basket"], ["the", "basket"], ["loop"], ["the", "loop"]):
+    if verb == "pull" and " ".join(args).removeprefix("the ") in ("basket", "loop", "net", "torn net"):
         return "take", args
 
     # Keep DIG 1 for uprooting. DIG A GARDEN makes the hand-dug plot.

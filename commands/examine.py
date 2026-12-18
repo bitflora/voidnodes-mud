@@ -6,8 +6,37 @@ from engine import display, dice, aspects, map_renderer, farming, masterwork
 from engine.aspects import normalize_aspect
 
 
+# The first word group in each row names what IH lists. Keep the same
+# details available in worlds saved before the scenery was added.
+_WHITE_STEPS = {
+    "ws_shore": (
+        (("wave", "waves", "sea", "sand"), "The wave stops short. A line of wet sand hangs over the dark."),
+        (("goat bell", "bell", "hill"), "The bell rings twice. High on the hill, a bush shakes."),
+        (("white steps", "steps", "stairs"), "Small hoof marks lead up the steps. None lead down."),
+    ),
+    "ws_loft": (
+        (("straps", "strap", "wall"), "One set fits your arms. The small set would fit a child."),
+        (("bench", "work bench"), "Two hand prints mark the dust. One is half the size of yours."),
+        (("wax", "trail", "trail of wax", "stone", "sunlit stone"), "A drop of wax turns soft in the sun."),
+        (("roof", "open roof", "sky"), "There is no roof. A lone gull turns in the blue."),
+        (("steps", "white steps", "stairs"), "The steps wind down to the sea."),
+    ),
+}
+
+
 class ExamineMixin:
     """Mixin providing examination and information commands for the Game class."""
+
+    def _inspect_scenery(self, room, target):
+        if self._salt_pool(target):
+            return True
+        if room:
+            word = target.removeprefix("at ").removeprefix("the ")
+            for names, detail in _WHITE_STEPS.get(room.id, ()):
+                if word in names:
+                    display.narrate(detail)
+                    return True
+        return False
 
     def cmd_look(self, args):
         room = self.current_room()
@@ -28,7 +57,7 @@ class ExamineMixin:
             display.error("You're nowhere. That's concerning.")
             return
 
-        if self._salt_pool(target):
+        if self._inspect_scenery(room, target):
             return
 
         # Examine self
@@ -190,6 +219,15 @@ class ExamineMixin:
 
         # No args — show focused list of interactable things (no room desc, no exits)
         has_contents = False
+
+        if room.id in _WHITE_STEPS:
+            sights = [names[0] for names, _ in _WHITE_STEPS[room.id]]
+            if room.id == "ws_shore":
+                sights.extend(["pool", "net"])
+                if not self.state.get("basket_raised"):
+                    sights.extend(["basket", "loop"])
+            display.narrate("  " + ", ".join(sights))
+            has_contents = True
 
         # Items (including specimens and masterwork)
         if room.items:
@@ -539,7 +577,7 @@ class ExamineMixin:
         target = " ".join(args).lower()
         room = self.current_room()
 
-        if self._salt_pool(target):
+        if self._inspect_scenery(room, target):
             return
 
         # Check artifacts at this location
