@@ -72,6 +72,22 @@ class HomeStartTests(unittest.TestCase):
         self.reload()
         self.assertEqual(len(self.g.skerry.get_garden_plots()), 4)
 
+    def test_island_sights_are_local_and_match_the_room(self):
+        self.assertNotIn("hoof", self.play("look steps"))
+        self.play("east", "south", "seek sun")
+        self.assertIn("wet sand", self.play("look wave"))
+        self.assertIn("rings twice", self.play("look at the goat bell"))
+        self.assertIn("hoof", self.play("probe steps"))
+        self.assertIn("basket", self.play("ih"))
+        self.assertIn("stuck", self.play("pull the torn net"))
+        self.assertNotIn("basic_tools", self.g.current_room().items)
+        self.assertIn("loop", self.play("ih"))
+        self.play("north")
+        self.assertIn("small set", self.play("ih straps"))
+        self.assertIn("dust", self.play("probe the bench"))
+        self.assertNotIn("wet sand", self.play("look wave"))
+        self.assertNotIn("stuck", self.play("pull net"))
+
     def test_pool_retries_and_no_second_reward(self):
         self.play("east", "south", "seek white steps")
         self.assertIn("basket", self.play("look"))
@@ -84,6 +100,8 @@ class HomeStartTests(unittest.TestCase):
         self.assertEqual(self.g.explorer.inventory.count("rope"), 2)
         self.play("tie rope to the loop")
         self.reload()
+        self.assertNotIn("basket", self.play("ih"))
+        self.assertIn("net", self.play("ih"))
         self.assertIn("gone", self.play("use rope on basket"))
         self.assertEqual(self.g.explorer.inventory.count("rope"), 1)
         self.assertEqual(self.g.current_room().items.count("basic_tools"), 1)
