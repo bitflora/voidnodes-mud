@@ -172,6 +172,50 @@ class FarmingMixin:
                     self.current_character().add_to_inventory(utility["id"])
                 display.success(f"Byproduct: {utility['name']} x{utility.get('quantity', 1)}")
 
+    def cmd_tend(self, args):
+        """Only an explicit offer spends the shared seed's light."""
+        if self.state["current_phase"] != "steward":
+            self._wrong_phase_narrate("steward", "farming")
+            return
+        if self.current_room().zone != "skerry":
+            display.error("Your plants are back home.")
+            return
+        if not args or args[1:] not in ([], ["with", "mote"], ["with", "a", "mote"]):
+            display.error("Which plot? I need its number.")
+            return
+        plot = next((p for p in self._current_garden_plots() if str(p["id"]) == args[0]), None)
+        if not plot:
+            display.error("There is no such plot here.")
+            return
+        plant = plot.get("plant")
+        if not plant:
+            display.narrate("This plot is bare.")
+            return
+        name = plant.get("name") or plant["specimen_id"].replace("_", " ")
+        needed = plant["growth_needed"]
+        if farming.is_harvestable(plot):
+            display.narrate(f"{name} is ripe.")
+            return
+        if len(args) == 1:
+            display.narrate(f"{name} grows on its own. Growth: {plant['growth']}/{needed}.")
+        if self.state.get("last_tend_day") == self.state["day"]:
+            display.seed_speak("I gave the garden light today. I can do it again at dawn.")
+            return
+        if self.seed.motes <= 3:
+            display.seed_speak("I must keep 3 motes. One for me. Two for trips.")
+            return
+        gain = min(3, needed - plant["growth"])
+        if len(args) == 1:
+            display.seed_speak(f"I can give it {gain} more for 1 mote. I have {self.seed.motes}.")
+            return
+        self.seed.spend_motes(1)
+        self.state["last_tend_day"] = self.state["day"]
+        plant["growth"] += gain
+        display.seed_speak(f"That cost 1 mote. I have {self.seed.motes} left.")
+        display.narrate(f"Light runs down the roots. {name} grows. {plant['growth']}/{needed}.")
+        if farming.is_harvestable(plot):
+            display.success("It is ripe!")
+
     def cmd_survey(self, args):
         """Survey garden plots (current garden if in one, otherwise all)."""
         if self.state["current_phase"] == "explorer":
