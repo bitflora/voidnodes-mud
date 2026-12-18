@@ -123,10 +123,9 @@ class ExamineMixin:
             if art.get("aspects"):
                 aspects_list = ", ".join(display.aspect_text(a) for a in art["aspects"])
                 print(f"  Aspects: {aspects_list}")
-            if art.get("stat_bonuses"):
+            if self.state["artifacts_status"].get(art_id) == "kept" and art.get("stat_bonuses"):
                 bonuses = ", ".join(f"+{v} {k}" for k, v in art["stat_bonuses"].items())
-                display.info(f"  Bonuses (if kept): {bonuses}")
-            display.info(f"  Mote value (if fed): {art.get('mote_value', 1)}")
+                display.info(f"  Bonuses: {bonuses}")
             return
 
         # Look at item in inventory
@@ -153,10 +152,9 @@ class ExamineMixin:
             if art.get("aspects"):
                 aspects_list = ", ".join(display.aspect_text(a) for a in art["aspects"])
                 print(f"  Aspects: {aspects_list}")
-            if art.get("stat_bonuses"):
+            if self.state["artifacts_status"].get(art_id) == "kept" and art.get("stat_bonuses"):
                 bonuses = ", ".join(f"+{v} {k}" for k, v in art["stat_bonuses"].items())
                 display.info(f"  Bonuses: {bonuses}")
-            display.info(f"  Mote value (if fed): {art.get('mote_value', 1)}")
             return
         item_id, item = self._find_entity(worn_ids, target, self.items_db)
         if item:
@@ -638,10 +636,9 @@ class ExamineMixin:
                 if art.get("aspects"):
                     for a in art["aspects"]:
                         print(f"    {display.aspect_text(a)}")
-                if art.get("stat_bonuses"):
+                if self.state["artifacts_status"].get(art_id) == "kept" and art.get("stat_bonuses"):
                     bonuses = ", ".join(f"+{v} {k}" for k, v in art["stat_bonuses"].items())
                     display.info(f"  Keep bonuses: {bonuses}")
-                display.info(f"  Mote value: {art['mote_value']}")
                 return
 
         # Check enemies in room
@@ -799,12 +796,6 @@ class ExamineMixin:
                 display.header(art["name"])
                 display.narrate(self.sub(art.get("discovery_text", art["description"])))
                 self.state.setdefault("artifacts_status", {})[art_id] = "discovered"
-                display.info(f"  Feed to {self.seed_name}: {art['mote_value']} motes")
-                if art.get("stat_bonuses"):
-                    bonuses = ", ".join(f"+{v} {k}" for k, v in art["stat_bonuses"].items())
-                    display.info(f"  Keep for: {bonuses}")
-                if art.get("keep_effect"):
-                    display.info(f"  Special: {self.sub(art['keep_effect'][:80])}...")
                 self._log_event("artifact_discovered", comic_weight=3,
                                 artifact_id=art_id, artifact_name=art["name"])
 

@@ -571,12 +571,6 @@ class MovementMixin:
                 display.header(art["name"])
                 display.narrate(self.sub(art.get("discovery_text", art["description"])))
                 self.state.setdefault("artifacts_status", {})[art_id] = "discovered"
-                display.info(f"  Feed to {self.seed_name}: {art['mote_value']} motes")
-                if art.get("stat_bonuses"):
-                    bonuses = ", ".join(f"+{v} {k}" for k, v in art["stat_bonuses"].items())
-                    display.info(f"  Keep for: {bonuses}")
-                if art.get("keep_effect"):
-                    display.info(f"  Special: {self.sub(art['keep_effect'][:80])}...")
                 self._log_event("artifact_noticed", comic_weight=3,
                                 artifact_id=art_id, artifact_name=art["name"])
             else:
