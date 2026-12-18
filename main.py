@@ -148,22 +148,33 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
             print(f"  {len(saves) + 1}. New Game")
             print()
 
+            last = len(saves) + 1
+            slots = {str(i): slot for i, (slot, _) in enumerate(saves, 1)}
+            print("Type a number or LOAD and the world name.")
             while True:
                 try:
-                    choice = input(f"{display.BOLD}Choose (1-{len(saves) + 1}): {display.RESET}").strip()
-                    if not choice:
-                        continue
-                    idx = int(choice) - 1
-                    if idx == len(saves):
-                        self.new_game()
-                        break
-                    elif 0 <= idx < len(saves):
-                        self.load(saves[idx][0])
-                        break
-                except (ValueError, IndexError):
-                    print("Invalid choice.")
+                    choice = input(f"{display.BOLD}Choose (1-{last}): {display.RESET}").strip()
                 except EOFError:
                     return
+
+                if choice in slots:
+                    self.load(slots[choice])
+                    break
+                if choice == str(last):
+                    self.new_game()
+                    break
+
+                # Resolve names only against the menu. Never use input as a path.
+                raw = choice.casefold()
+                name = raw.removeprefix("load ").strip()
+                matches = [slot for slot, meta in saves
+                           if name and str(meta.get("seed_name", "")).casefold() in (raw, name)]
+                if len(matches) == 1:
+                    self.load(matches[0])
+                    break
+                if matches:
+                    print("More than one world fits that name.")
+                print(f"Pick a number from 1 to {last}.")
         else:
             print("  No save files found. Starting a new game.\n")
             self.new_game()
