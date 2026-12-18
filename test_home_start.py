@@ -123,3 +123,39 @@ class HomeStartTests(unittest.TestCase):
         self.reload()
         self.assertEqual(self.g.state["recipes"]["vine_rope"]["result"], "rope")
         self.assertEqual(self.g.state["discovered_recipes"].count("vine_rope"), 1)
+
+    def test_find_stays_a_surprise_until_kept(self):
+        self.play("east", "south", "seek sun")
+        with patch("engine.dice.skill_check", return_value=(5, 3, [0]*4)):
+            sight = self.play("north")
+        self.assertIn("White Feather", sight)
+        self.assertIn("honey", self.play("look feather"))
+        self.play("take feather", "south")
+        self.reload()
+        pack = self.play("look feather", "probe feather", "inventory")
+        self.assertIn("White Feather", pack)
+        for leak in ("Feed to ", "Special:", "Mote value", "6 motes", "by the fire"):
+            self.assertNotIn(leak, sight + pack)
+        for item in ("feather", "white feather"):
+            self.assertIn("no effect", self.play(f"use {item} on loop"))
+        self.assertIn("don't have", self.play("use rope on loop"))
+        self.assertEqual(self.g.explorer.inventory.count("wax_feather"), 1)
+        self.assertNotIn("basic_tools", self.g.current_room().items)
+        self.play("seek home")
+        self.assertIn("by the fire", self.play("keep feather"))
+        self.reload()
+        self.assertIn("by the fire", self.play("look"))
+
+    def test_search_keeps_reward_hidden_until_fed(self):
+        self.play("east", "south", "seek sun")
+        with patch("engine.dice.skill_check", return_value=(-3, -5, [0]*4)):
+            self.play("north")
+        with patch("engine.dice.skill_check", return_value=(4, 2, [0]*4)):
+            found = self.play("scavenge")
+        self.assertIn("White Feather", found)
+        self.assertNotIn("Feed to ", found)
+        self.assertNotIn("Special:", found)
+        self.play("take feather", "south", "seek home")
+        self.assertIn("6 motes", self.play("feed feather"))
+        self.reload()
+        self.assertIn("white blooms", self.play("look"))

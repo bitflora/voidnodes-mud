@@ -437,7 +437,11 @@ class ItemsMixin:
                         self._lira_fire_reaction()
                     return
             if not item_id_q:
-                display.error(f"You don't have '{item_part}'.")
+                _, held = self._find_entity(char.inventory, item_part, self.artifacts_db)
+                if held:
+                    display.narrate(f"The {held['name']} has no effect here.")
+                else:
+                    display.error(f"You don't have '{item_part}'.")
             else:
                 display.narrate(f"Using {item_q['name']} on that doesn't do anything.")
             return

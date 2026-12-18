@@ -316,8 +316,7 @@ def display_inventory(character, items_db, artifacts_db=None, specimens_db=None)
     for item_id, count in counts.items():
         if item_id in artifacts_db:
             art = artifacts_db[item_id]
-            motes = art.get("mote_value", 0)
-            print(f"  {BRIGHT_WHITE}{BOLD}{art['name']}{RESET} {DIM}({motes} motes){RESET}")
+            print(f"  {BRIGHT_WHITE}{BOLD}{art['name']}{RESET}")
         elif is_masterwork(item_id):
             bid = mw_base_id(item_id)
             base_data = items_db.get(bid, {})
