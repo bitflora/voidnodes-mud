@@ -40,6 +40,8 @@ class MovementMixin:
             display.success("  FWOOM.")
             print()
             display.narrate("The thread lets go. You are home.")
+            if self.state["current_phase"] == "explorer":
+                display.seed_speak("The ride home was free.")
         print()
 
     def _get_zone_artifact(self, zone_id):
@@ -122,8 +124,7 @@ class MovementMixin:
             display.seed_speak("Seek a light by its words.")
         else:
             display.seed_speak("Bring a beacon to visit a place you cleared.")
-        mote_cost = 1
-        print(f"  {display.DIM}(Travel costs {mote_cost} mote. {self.seed_name} has {self.seed.motes}.){display.RESET}")
+        print(f"  {display.DIM}(It costs 1 mote to go. Home is free. {self.seed_name} has {self.seed.motes}.){display.RESET}")
 
 
     def _match_zone_by_aspect(self, keywords, room):
@@ -172,6 +173,11 @@ class MovementMixin:
 
         return None, None
 
+    def _pay_trip_fare(self):
+        """Call after the role and reserve checks, before the new day."""
+        self.seed.spend_motes(1)
+        display.seed_speak(f"That trip cost 1 mote. I have {self.seed.motes} left.")
+
     def _pay_for_launch(self):
         # A steward out on a beacon trip still needs a mote to get back.
         steward = self.rooms.get(self.state.get("steward_location"))
@@ -181,10 +187,7 @@ class MovementMixin:
                 display.seed_speak(f"Save a mote for {self.steward_name} to get home.")
             display.seed_speak("I need one mote to live. FEED me a spare item first.")
             return False
-        self.seed.spend_motes(1)
-        if not self.state.get("_seek_cost_explained"):
-            self.state["_seek_cost_explained"] = True
-            display.seed_speak(f"That trip cost one mote. I have {self.seed.motes} left.")
+        self._pay_trip_fare()
         return True
 
     def cmd_seek(self, args):
@@ -314,11 +317,10 @@ class MovementMixin:
                 display.error("Can't find the way home.")
                 return
 
-            mote_cost = 1
-            if self.seed.motes <= mote_cost:
+            if self.seed.motes <= 1:
                 display.seed_speak("I need one mote to live. FEED me a spare item first.")
                 return
-            self.seed.spend_motes(mote_cost)
+            self._pay_trip_fare()
 
             from_room = room
             self.state["steward_location"] = skerry_room.id
@@ -371,7 +373,7 @@ class MovementMixin:
         if self.seed.motes < 3:
             display.seed_speak("I need 3 motes. One to go, one to come back, and one to stay alive.")
             return
-        self.seed.spend_motes(1)
+        self._pay_trip_fare()
 
         from_room = room
         self.state["steward_location"] = entry_room_id
@@ -427,8 +429,7 @@ class MovementMixin:
                 self.state["day"] += 1
                 self._narrate_void_crossing(room, target_room)
                 print()
-                display.narrate(f"The void crossing takes its toll. By the time you reach")
-                display.narrate(f"the skerry, it is morning. Day {self.state['day']}.")
+                display.narrate(f"You reach home at dawn. It is day {self.state['day']}.")
                 self._day_transition()
             else:
                 self._narrate_void_crossing(room, target_room)
