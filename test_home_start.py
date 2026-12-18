@@ -177,3 +177,58 @@ class HomeStartTests(unittest.TestCase):
         self.assertIn("6 motes", self.play("feed feather"))
         self.reload()
         self.assertIn("white blooms", self.play("look"))
+
+    def test_repeat_trip_and_dawn_salvage_are_distinct(self):
+        self.play("east", "south")
+        self.assertIn("Home is free", self.play("help"))
+        self.play("seek sun", "seek home")
+        self.g.state["_seek_cost_explained"] = True  # old save
+        self.reload()
+        before = self.g.seed.motes
+        outbound = self.play("seek sun")
+        self.assertIn(f"1 mote. I have {before - 1} left", outbound)
+        self.assertEqual(self.g.seed.motes, before - 1)
+        self.g.state["steward_name"] = "Ash"
+        self.g.events_db["steward_events"] = [
+            e for e in self.g.events_db["steward_events"] if e["id"] == "void_debris"
+        ]
+        pack = list(self.g.steward.inventory)
+        with patch("random.random", return_value=0), \
+                patch("engine.dice.skill_check", return_value=(2, 1, [0]*4)):
+            home = self.play("seek home")
+        self.assertLess(home.index("free"), home.index("Void Debris"))
+        self.assertEqual(self.g.seed.motes, before - 1)
+        self.assertEqual(self.g.steward.inventory[:-1], pack)
+        found = self.g.items_db[self.g.steward.inventory[-1]]["name"]
+        self.assertIn("Ash", home)
+        self.assertIn(found, home)
+        self.reload()
+        self.assertIn(found, self.play("switch steward"))
+
+    def test_failed_salvage_and_legacy_return(self):
+        self.play("east", "south", "seek sun")
+        self.g.events_db["steward_events"] = [
+            e for e in self.g.events_db["steward_events"] if e["id"] == "void_debris"
+        ]
+        pack = list(self.g.steward.inventory)
+        before = self.g.seed.motes
+        with patch("random.random", return_value=0), \
+                patch("engine.dice.skill_check", return_value=(0, -1, [0]*4)):
+            home = self.play("enter void")
+        self.assertIn("free", home)
+        self.assertIn("Void Debris", home)
+        self.assertEqual(self.g.seed.motes, before)
+        self.assertEqual(self.g.steward.inventory, pack)
+
+    def test_beacon_trip_shows_each_fare_only_when_paid(self):
+        self.g.state["beacons"] = {"debris_field": "df_entrance"}
+        self.play("switch steward")
+        self.assertIn("each way", self.play("help"))
+        self.g.seed.motes = 2
+        self.assertNotIn("cost 1 mote", self.play("seek debris"))
+        self.assertEqual(self.g.seed.motes, 2)
+        self.g.seed.motes = 3
+        self.assertIn("1 mote. I have 2 left", self.play("seek debris"))
+        self.reload()
+        self.assertIn("1 mote. I have 1 left", self.play("seek home"))
+        self.assertEqual(self.g.seed.motes, 1)

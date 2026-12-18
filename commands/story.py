@@ -238,6 +238,10 @@ class StoryMixin:
                             if effect.get("random_item"):
                                 item = random.choice(["metal_scraps", "wire", "torn_fabric"])
                                 self.steward.add_to_inventory(item)
+                                name = self.items_db.get(item, {}).get("name", item.replace("_", " "))
+                                line = f"  {self.steward_name} puts {name} in the pack."
+                                display.success(line)
+                                reports.append(line)
                             if effect.get("loyalty_bonus"):
                                 for nid in self.state.get("recruited_npcs", []):
                                     n = self.npcs_db.get(nid, {})

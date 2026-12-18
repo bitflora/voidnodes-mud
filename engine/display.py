@@ -242,7 +242,7 @@ def display_seed(seed_data, name="Tuft"):
     fed = seed_data.get("total_motes_fed", 0)
     remaining = max(0, MATURATION_THRESHOLD - fed)
     if remaining > 0:
-        progress = f"  ({remaining} motes to maturation)"
+        progress = f"  ({remaining} more motes to be full grown)"
     else:
         progress = f"  (mature)"
     print(f"  {BRIGHT_GREEN}[{name}]{RESET} Motes: {motes}{progress}")
@@ -428,7 +428,8 @@ def display_help(phase, seed_name="Tuft"):
     exploration = [
         ("SCAVENGE", "Look for things you can use"),
         ("PROBE <thing>", "Examine a discovered artifact or item"),
-        ("SEEK [aspect]", f"Cross the void to a node (costs 1 {seed_name} mote)"),
+        ("SEEK [aspect]", "A beacon trip costs 1 mote each way." if phase == "steward"
+         else "It costs 1 mote to go. Home is free."),
         ("RETREAT", f"Emergency retreat (costs {seed_name} motes)"),
         ("PLACE BEACON", "Mark a cleared spot for the steward"),
         ("RECLAIM BEACON", "Take your beacon back"),
