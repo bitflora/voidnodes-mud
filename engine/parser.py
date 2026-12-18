@@ -105,6 +105,7 @@ COMMANDS = {
     "trade":     {"args": "required"},
     "plant":     {"args": "required"},
     "harvest":   {"args": "optional"},
+    "tend":      {"args": "optional"},
     "survey":    {"args": "none"},
     "store":     {"args": "required"},
     "uproot":    {"args": "required"},

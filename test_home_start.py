@@ -232,3 +232,44 @@ class HomeStartTests(unittest.TestCase):
         self.reload()
         self.assertIn("1 mote. I have 1 left", self.play("seek home"))
         self.assertEqual(self.g.seed.motes, 1)
+
+    def test_tend_or_wait_through_reload(self):
+        self.dig()
+        self.play("plant tuber")
+        self.assertIn("1 mote", self.play("tend 1"))
+        self.assertIn("3/11", self.play("tend 1 with mote"))
+        self.reload()
+        self.assertIn("today", self.play("tend 1 with mote"))
+        self.assertEqual(self.g.seed.motes, 14)
+        self.assertEqual(self.g.state["day"], 1)
+        self.assertIn("7/11", self.play("rest", "tend 1 with mote"))
+        self.assertIn("ripe", self.play("rest", "tend 1 with mote"))
+        self.play("harvest")
+        self.reload()
+        self.assertEqual(self.g.state["day"], 3)
+        self.assertEqual(self.g.seed.motes, 12)
+        self.assertEqual(self.g.skerry.food_stores[0]["item_id"], "feral_tuber_harvest")
+        self.assertIn("today", self.play("tend 1 with mote"))
+
+    def test_tend_never_charges_for_a_miss(self):
+        self.dig()
+        paid = "tend 1 with mote"
+        self.play(paid, "plant vine", "tend 2 with mote", "tend 1", "tend 1 with more",
+                  "switch explorer", paid, "switch steward")
+        self.assertEqual(self.g.seed.motes, 15)
+        self.g.seed.motes = 3
+        self.assertIn("keep", self.play(paid))
+        self.assertEqual(self.g.seed.motes, 3)
+        self.assertEqual(self.g.skerry.get_plot(1)["plant"]["growth"], 0)
+        self.g.seed.motes = 4
+        self.assertIn("ripe", self.play(paid))
+        self.play("rest", paid)
+        self.assertEqual(self.g.seed.motes, 3)
+        self.assertEqual(self.g.skerry.get_plot(1)["plant"]["growth"], 3)
+
+    def test_one_light_per_day_across_shared_turns(self):
+        self.dig()
+        self.play("plant tuber", "players 2", "tend 1 with a mote", "pass")
+        self.assertIn("today", self.play("tend 1 with mote"))
+        self.assertEqual(self.g.seed.motes, 14)
+        self.assertEqual(self.g.skerry.get_plot(1)["plant"]["growth"], 3)
