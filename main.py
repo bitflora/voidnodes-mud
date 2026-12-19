@@ -964,5 +964,7 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
 
 
 if __name__ == "__main__":
+    # A default Windows console can't encode the title border (see issue #41).
+    display.ensure_utf8_console()
     game = Game()
     game.start()

@@ -1,5 +1,7 @@
 """Display system — ANSI-colored text output for the MUD."""
 
+import sys
+
 from models.world_seed import MATURATION_THRESHOLD
 
 # ANSI color codes
@@ -21,6 +23,25 @@ BRIGHT_YELLOW = "\033[93m"
 BRIGHT_RED = "\033[91m"
 BRIGHT_GREEN = "\033[92m"
 BRIGHT_MAGENTA = "\033[95m"
+
+
+def ensure_utf8_console():
+    """Make stdout and stderr UTF-8 so the title border prints on any console.
+
+    A default Windows console uses a regional codepage (for example cp1252) that
+    cannot encode the box-drawing characters in the title, so printing it raises
+    UnicodeEncodeError before the game reads any input and the game will not
+    start. Reconfiguring the streams to UTF-8 removes the dependence on the
+    active console codepage. Guarded so a redirected or unusual stream is left
+    untouched. Call this once at startup, before drawing the title.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8")
+            except (AttributeError, ValueError, TypeError):
+                pass
 
 
 def narrate(text):
