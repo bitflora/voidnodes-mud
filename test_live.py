@@ -164,3 +164,19 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any(s.game.explorer.stress))
         self.assertTrue(any(s.game.steward.stress))
         self.assertEqual(s.game.state["day"], 1)
+
+    async def test_explorer_sleep_leaves_steward_in_place(self):
+        await self.start(self.world())
+        await self.connect(1)
+        await self.connect(2)
+        await self.send(2, "switch steward")
+        before = self.session.view("2")[1]
+        self.assertNotEqual(before, "skerry_shelter")
+        self.assertIn("explorer · Day 2", await self.send(1, "rest"))
+        self.assertIn("did not run", await self.send(2, "rest"))
+        for seat in (1, 2):
+            await self.leave(seat)
+        resumed = self.world(resume=True)
+        self.assertEqual(resumed.view("1"), (2, "skerry_shelter"))
+        self.assertEqual(resumed.view("2"), (2, before))
+        self.assertEqual(resumed.role("2"), "steward")

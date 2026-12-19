@@ -123,7 +123,7 @@ class StoryMixin:
                         event="witnessed_fire",
                         mood="grim", loyalty=lira.get("loyalty", 0))
 
-    def _day_transition(self):
+    def _day_transition(self, *, resting=False):
         """Handle end-of-day events.
 
         Collects steward-relevant overnight reports into state so the
@@ -357,7 +357,8 @@ class StoryMixin:
         # Only sleepers at home wake up in the shelter. A beacon trip
         # has its own return command, and arrivals stay at the landing pad.
         loc = self.rooms.get(self.state.get("steward_location"))
-        if loc and loc.zone == "skerry" and self.state["current_phase"] != "steward":
+        # REST already moved the sleeper. Leave the other player in place.
+        if not resting and loc and loc.zone == "skerry" and self.state["current_phase"] != "steward":
             self.state["steward_location"] = "skerry_shelter"
             if self.steward_name.lower() in self.agents_db:
                 self.agents_db[self.steward_name.lower()]["location"] = "skerry_shelter"
@@ -365,7 +366,12 @@ class StoryMixin:
         # NPCs go to their task rooms (or settled rooms, or central clearing)
         for npc_id in self.state.get("recruited_npcs", []):
             npc = self.npcs_db.get(npc_id, {})
-            if npc.get("following") and self.rooms[self.state["explorer_location"]].zone != "skerry":
+            if npc.get("following"):
+                # Like a fresh recruit, a follower is drawn from their location.
+                # Older saves may also list them in a room they already left.
+                for room in self.rooms.values():
+                    room.remove_npc(npc_id)
+                npc["location"] = self.state["explorer_location"]
                 continue
             task = npc.get("assignment", "idle")
             if task and task != "idle":

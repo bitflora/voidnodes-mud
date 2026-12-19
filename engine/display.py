@@ -467,7 +467,7 @@ def display_help(phase, seed_name="Tuft"):
         ("TASKS", "See what jobs come next"),
         ("QUEUE [recipe]", "Set the workshop craft queue"),
         ("UNQUEUE <recipe>", "Remove from craft queue"),
-        ("REST", "Sleep until the next day"),
+        ("REST", "Sleep at home. Wake up in the shelter at dawn."),
     ]
     farming = [
         ("PLANT <specimen> [plot]", "Plant a specimen in a garden plot"),
