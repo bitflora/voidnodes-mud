@@ -363,3 +363,32 @@ class HomeStartTests(unittest.TestCase):
         for line in ("craft signal", "craft moon cake"):
             self.assertIn("don't know", self.play(line))
         self.assertNotIn("Signal Beacon", self.play("craft signal", "recipes"))
+
+    def test_bed_is_separate_from_job_and_private_home(self):
+        self.play("switch steward")
+        self.g.state["recruited_npcs"] = ["emmy", "varis"]
+        for name in self.g.state["recruited_npcs"]:
+            self.g.npcs_db[name].update(recruited=True, following=False)
+        with patch("engine.dice.skill_check", return_value=(2, 1, [0]*4)):
+            msg = self.play("assign Emmy salvage")
+        self.assertNotIn("SETTLE", msg)
+        self.assertIn("Bed: none", self.play("check Emmy"))
+        self.assertIn("bed", self.play("settle Emmy in The Junkyard"))
+        self.play("rest")
+        self.reload()
+        status = self.play("check Emmy")
+        self.assertIn("Bed: The Junkyard", status)
+        self.assertIn("Own tent or house: none", status)
+        self.assertEqual(self.g.npcs_db["emmy"]["assignment"], "salvage")
+        self.play("assign Emmy idle")
+        self.assertIn("already", self.play("settle Emmy in The Junkyard"))
+        self.assertEqual(self.g.npcs_db["emmy"]["assignment"], "idle")
+        self.assertIn("full", self.play("settle Varis in The Junkyard"))
+        self.assertIn("Bed: none", self.play("check Varis"))
+        self.g.steward.inventory.extend(["rope"] + ["torn_fabric"] * 4 + ["metal_scraps"] * 3)
+        for home in ("tent", "house"):
+            self.play("build house Emmy")
+            self.reload()
+            status = self.play("check Emmy")
+            self.assertIn("Bed: The Junkyard", status)
+            self.assertIn("Own tent or house: " + home, status)

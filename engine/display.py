@@ -482,7 +482,7 @@ def display_help(phase, seed_name="Tuft"):
     ]
     settlement = [
         ("BUILD <structure>", "Build a skerry structure"),
-        ("SETTLE <npc> [IN room]", "Settle an NPC on the skerry"),
+        ("SETTLE <name> [IN room]", "Stay on the skerry. Add a room for a bed and a job."),
         ("ASSIGN <npc> <task>", "Assign an NPC to a task"),
         ("ORGANIZE", "See who does each job"),
         ("TASKS", "See what jobs come next"),
