@@ -64,3 +64,30 @@ class DiscoveryTests(unittest.TestCase):
         state = save.load_game("bee")
         self.assertTrue(state["tutorial_complete"])
         self.assertNotIn("TAKE FEATHER", state["artifacts"]["wax_feather"]["discovery_text"])
+
+    def test_pool_clue_is_local_and_only_on_request_after_a_miss(self):
+        clue = "toss through the loop"
+        first = self.run_game("skip", "east", "south", "seek white steps",
+                              "look basket", "hint", "pull the basket", "look", "quit")
+        self.assertIn("slips past your hand", first)
+        self.assertNotIn(clue, first)
+        asked = self.run_game("load tuft", "hint", "north", "hint", "quit")
+        self.assertEqual(asked.count(clue), 1)
+        self.assertNotIn("rope", asked.lower())
+        self.assertNotIn("tools", asked.lower())
+        state = save.load_game("tuft")
+        state["explorer"]["inventory"].append("rope")
+        save.save_game(state)
+        solved = self.run_game("load tuft", "south", "tie rope to loop", "hint", "quit")
+        self.assertTrue(save.load_game("tuft")["basket_raised"])
+        self.assertNotIn(clue, solved)
+        self.assertNotIn(clue, self.run_game("load tuft", "hint", "quit"))
+
+    def test_seek_accepts_light_names_from_the_pad(self):
+        self.run_game("skip", "east", "south", "quit")
+        for phrase in ("white", "steps", "sun", "white steps", "white steps in the sun"):
+            with self.subTest(phrase=phrase):
+                before = save.load_game("tuft")
+                self.run_game("load tuft", "seek " + phrase, "quit")
+                self.assertEqual(save.load_game("tuft")["explorer_location"], "ws_shore")
+                save.save_game(before)

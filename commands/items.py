@@ -54,11 +54,13 @@ class ItemsMixin:
         elif rope:
             self.current_character().remove_from_inventory(rope)
             self.state["basket_raised"] = True
+            self.state.pop("basket_missed", None)
             room.add_item("basic_tools")
             display.narrate("You catch the loop. You pull hard. The rope snaps!")
             display.narrate("The lid flies off. A set of tools lands on the sand.")
             display.narrate("The tide takes the basket out to sea.")
         elif take:
+            self.state["basket_missed"] = True
             display.narrate("You reach out. The loop slips past your hand.")
         else:
             display.narrate("The basket is just out of reach. A big loop swings on its lid.")
