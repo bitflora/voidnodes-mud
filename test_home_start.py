@@ -317,3 +317,49 @@ class HomeStartTests(unittest.TestCase):
         self.assertFalse(any("emmy" in room.npcs for room in self.g.rooms.values()))
         self.play("south")
         self.assertEqual(self.g.npcs_db["emmy"]["location"], "skerry_central")
+
+    def test_recipes_follow_the_active_pack_and_room(self):
+        self.g.explorer.inventory.append("plant_fiber")
+        self.g.current_room().items.append("plant_fiber")
+        self.g.steward.inventory.extend(["torn_fabric"] * 2)
+        self.play("east")
+        self.assertNotIn("Vine Rope [Ready]", self.play("recipes"))
+        self.play("west")
+        before = list(self.g.current_room().items), list(self.g.explorer.inventory), self.g.seed.motes
+        book = self.play("recipes")
+        self.assertIn("Vine Rope [Ready]", book)
+        self.assertNotIn("Bandages [Ready]", book)
+        self.assertNotIn("Signal Beacon", book)
+        self.assertEqual(before, (self.g.current_room().items, self.g.explorer.inventory, self.g.seed.motes))
+        self.play("switch steward")
+        book = self.play("recipes")
+        self.assertIn("Bandages [Ready]", book)
+        self.assertNotIn("Vine Rope [Ready]", book)
+        self.play("switch explorer")
+        self.reload()
+        self.assertIn("Vine Rope [Ready]", self.play("recipes"))
+        with patch("commands.building.dice.skill_check", return_value=(0, 1, [0]*4)):
+            self.play("craft vine rope")
+        self.assertIn("rope", self.g.explorer.inventory)
+        self.assertNotIn("plant_fiber", self.g.current_room().items)
+        self.assertNotIn("Vine Rope [Ready]", self.play("recipes"))
+        self.assertEqual(self.g.steward.inventory.count("torn_fabric"), 2)
+
+    def test_recipe_list_checks_the_work_room_and_food_stores(self):
+        self.g.state["discovered_recipes"].extend(["signal_beacon", "hearty_stew"])
+        self.g.explorer.inventory.extend(["ancient_alloys", "luminous_moss", "wire"])
+        self.g.skerry.food_stores.extend([
+            {"item_id": "biodome_wheat_harvest", "quantity": 2},
+            {"item_id": "moss_leaf_harvest", "quantity": 1},
+        ])
+        book = self.play("recipes")
+        self.assertIn("Signal Beacon [Needs Workshop]", book)
+        self.assertIn("Hearty Stew [Ready]", book)
+        self.assertEqual(self.g.skerry.food_stores[0]["quantity"], 2)
+        self.g.skerry.food_stores[0]["quantity"] = 1
+        self.assertNotIn("Hearty Stew [Ready]", self.play("recipes"))
+
+    def test_unlearned_recipe_does_not_give_away_its_name(self):
+        for line in ("craft signal", "craft moon cake"):
+            self.assertIn("don't know", self.play(line))
+        self.assertNotIn("Signal Beacon", self.play("craft signal", "recipes"))

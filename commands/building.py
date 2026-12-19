@@ -127,44 +127,47 @@ class BuildingMixin:
         if not has_output:
             print("  No structures available to build or upgrade right now.")
 
+    def _craft_supplies(self, recipe):
+        """Use the same sources for the recipe list and the actual roll."""
+        counts = self._inventory_counts(self.current_character())
+        room = self.current_room()
+        if room:
+            for item_id in room.items:
+                counts[item_id] = counts.get(item_id, 0) + 1
+        uses_stores = recipe.get("from_stores") or recipe.get("recipe_type") == "food"
+        if uses_stores:
+            for entry in self.skerry.food_stores:
+                item_id = entry["item_id"]
+                counts[item_id] = counts.get(item_id, 0) + entry["quantity"]
+        return counts, uses_stores
+
+    def _missing_work_room(self, recipe):
+        required = recipe.get("requires_room")
+        room = self.current_room()
+        if not required or (room and room.id == required):
+            return None
+        place = self.rooms.get(required)
+        return place.name if place else required.removeprefix("skerry_").replace("_", " ").title()
+
     def cmd_craft(self, args):
         if not args:
-            display.error("Craft what? Type RECIPES to see available recipes.")
+            display.error("What do you want to make?")
             return
 
         target = " ".join(args).lower()
         _, recipe = self._find_in_db(target, self.recipes_db)
-        if not recipe:
-            display.error(f"Unknown recipe: '{target}'. Type RECIPES to see options.")
+        if not recipe or recipe["id"] not in self.state.get("discovered_recipes", []):
+            display.error("You don't know how to make that.")
             return
 
-        if recipe["id"] not in self.state.get("discovered_recipes", []):
-            display.error(f"You haven't learned the {recipe['name']} recipe yet.")
+        place = self._missing_work_room(recipe)
+        if place:
+            display.error(f"You need the {place} to make this.")
             return
 
-        # Check room requirement
-        required_room = recipe.get("requires_room")
-        if required_room:
-            room = self.current_room()
-            if not room or room.id != required_room:
-                req_room_obj = self.rooms.get(required_room)
-                req_name = req_room_obj.name if req_room_obj else required_room
-                display.error(f"This recipe requires the {req_name}. Go there first.")
-                return
-
-        # Check materials — inventory + room items + food stores (for food recipes)
         char = self.current_character()
         room = self.current_room()
-        inv_counts = self._inventory_counts(char)
-        # Also count materials in the room
-        if room:
-            for item_id in room.items:
-                inv_counts[item_id] = inv_counts.get(item_id, 0) + 1
-        # Food recipes can source from food stores
-        is_food_recipe = recipe.get("from_stores") or recipe.get("recipe_type") == "food"
-        if is_food_recipe:
-            for entry in self.skerry.food_stores:
-                inv_counts[entry["item_id"]] = inv_counts.get(entry["item_id"], 0) + entry["quantity"]
+        inv_counts, is_food_recipe = self._craft_supplies(recipe)
 
         missing = []
         for mat, needed in recipe["materials"].items():
@@ -230,9 +233,8 @@ class BuildingMixin:
             display.success(f"Crafted: {result_info.get('name', result_id)}!")
 
             # Bonus tiers: 3 shifts = extra normal item, 4+ = masterwork bonus
-            is_food = recipe.get("recipe_type") == "food" or recipe.get("from_stores")
             is_masterwork = False
-            if shifts >= 4 and not is_food:
+            if shifts >= 4 and not is_food_recipe:
                 is_masterwork = True
                 mw_id = masterwork.masterwork_id(result_id)
                 char.add_to_inventory(mw_id)
@@ -259,34 +261,35 @@ class BuildingMixin:
                             result=None, success=False, material_lost=lost_name)
 
     def cmd_recipes(self, args):
-        if self.state["current_phase"] == "explorer":
-            self._wrong_phase_narrate("steward", "building")
-            return
         display.header("Known Recipes")
         discovered = self.state.get("discovered_recipes", [])
         if not discovered:
-            print("  No recipes known yet.")
+            print("  You have no recipes yet.")
             return
 
-        # Count available materials (inventory + room)
-        char = self.current_character()
-        room = self.current_room()
-        available = self._inventory_counts(char)
-        if room:
-            for item_id in room.items:
-                available[item_id] = available.get(item_id, 0) + 1
-
+        print("  The first number is what you have. The next is what you need.")
         for rid in discovered:
-            recipe = self.recipes_db.get(rid, {})
-            mats = ", ".join(f"{v}x {self.items_db.get(k, {}).get('name', k)}"
-                           for k, v in recipe.get("materials", {}).items())
-            result_name = self.items_db.get(recipe.get("result", ""), {}).get("name", recipe.get("result", "?"))
-            can_craft = all(available.get(mat, 0) >= needed
-                          for mat, needed in recipe.get("materials", {}).items())
-            if can_craft:
-                print(f"  {display.BRIGHT_WHITE}{display.BOLD}{recipe.get('name', rid)}{display.RESET}: {mats} → {result_name} (DC {recipe.get('difficulty', 0):+d})")
-            else:
-                print(f"  {display.DIM}{recipe.get('name', rid)}: {mats} → {result_name} (DC {recipe.get('difficulty', 0):+d}){display.RESET}")
+            recipe = self.recipes_db.get(rid)
+            if not recipe:
+                continue
+            counts, _ = self._craft_supplies(recipe)
+            mats = []
+            status = "Ready"
+            for mat, needed in recipe["materials"].items():
+                name = self.items_db.get(mat, {}).get("name", mat.replace("_", " ").title())
+                have = counts.get(mat, 0)
+                mats.append(f"{name} {have}/{needed}")
+                if have < needed:
+                    status = "Need more"
+            place = self._missing_work_room(recipe)
+            if place:
+                status = f"Needs {place}"
+            result = recipe["result"]
+            product = self.items_db.get(result, {}).get("name", result.replace("_", " ").title())
+            color = display.BRIGHT_WHITE if status == "Ready" else display.DIM
+            print(f"  {color}{recipe['name']} [{status}]{display.RESET}"
+                  f" → {product} (DC {recipe['difficulty']:+d})")
+            print(f"    {', '.join(mats)}")
 
     OPPOSITE_DIR = {
         "north": "south", "south": "north",
