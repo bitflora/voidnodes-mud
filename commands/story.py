@@ -123,6 +123,10 @@ class StoryMixin:
                         event="witnessed_fire",
                         mood="grim", loyalty=lira.get("loyalty", 0))
 
+    def _steward_sleeps_on_return(self):
+        """In shared turns the steward may be in the middle of a job."""
+        return not self.state.get("shared_turns")
+
     def _day_transition(self, *, resting=False):
         """Handle end-of-day events.
 
@@ -358,7 +362,8 @@ class StoryMixin:
         # has its own return command, and arrivals stay at the landing pad.
         loc = self.rooms.get(self.state.get("steward_location"))
         # REST already moved the sleeper. Leave the other player in place.
-        if not resting and loc and loc.zone == "skerry" and self.state["current_phase"] != "steward":
+        if (not resting and self.state["current_phase"] == "explorer"
+                and loc and loc.zone == "skerry" and self._steward_sleeps_on_return()):
             self.state["steward_location"] = "skerry_shelter"
             if self.steward_name.lower() in self.agents_db:
                 self.agents_db[self.steward_name.lower()]["location"] = "skerry_shelter"

@@ -19,6 +19,10 @@ SEATS = ("1", "2", "3", "4")
 class LiveGame(Game):
     """Use the normal opening. Once day one starts, the host owns writes."""
 
+    def _steward_sleeps_on_return(self):
+        # Keep the steward's place even while their terminal is disconnected.
+        return False
+
     def _transition_to_day1(self):
         super()._transition_to_day1()
         self.running = False
