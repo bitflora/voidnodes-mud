@@ -379,14 +379,16 @@ class SkerryMgmtMixin:
             print("  No rooms with task queues yet.")
 
     def cmd_rest(self, args):
-        """Advance the day from steward phase. Time passes on the skerry."""
-        if self.state["current_phase"] == "explorer":
-            display.seed_speak(f"Rest? Out here, rest means death. Switch to {self.steward_name} if you want to advance the day.")
+        """Sleep at home without handing off the active role."""
+        role = self.state["current_phase"]
+        if self.in_combat:
+            display.error("You can't sleep in a fight.")
             return
-        if self.state["current_phase"] != "steward" or self.current_room().zone != "skerry":
-            display.info("You can rest at home. Use SEEK HOME to go back.")
+        if role not in ("explorer", "steward") or self.current_room().zone != "skerry":
+            display.info("You can sleep at home. It is not safe here.")
             return
-        self.state["steward_location"] = "skerry_shelter"
+        self.state[f"{role}_location"] = "skerry_shelter"
+        self.current_character().clear_stress()
         self._log_event("rest", comic_weight=1, day=self.state["day"])
         self.state["day"] += 1
         day = self.state["day"]
@@ -394,10 +396,10 @@ class SkerryMgmtMixin:
         display.narrate("The skerry dims. Something like night settles over the void.")
         display.narrate("You sleep, and the seed keeps watch.")
         print()
-        self._day_transition()
+        self._day_transition(resting=True)
         print()
         display.narrate(f"Day {day}. You wake up in the shelter.")
-        display.display_status(self.current_character(), "steward", char_key="steward",
+        display.display_status(self.current_character(), role, char_key=role,
                                consequence_meta=self.state.get("consequence_meta", {}))
 
     def cmd_trade(self, args):

@@ -273,3 +273,47 @@ class HomeStartTests(unittest.TestCase):
         self.assertIn("today", self.play("tend 1 with mote"))
         self.assertEqual(self.g.seed.motes, 14)
         self.assertEqual(self.g.skerry.get_plot(1)["plant"]["growth"], 3)
+
+    def test_explorer_can_sleep_at_home_and_leave_again(self):
+        self.play("east", "south", "seek sun")
+        self.assertIn("home", self.play("rest"))
+        self.assertEqual(self.g.state["day"], 1)
+        self.assertEqual(self.g.current_room().id, "ws_shore")
+        self.play("seek home")
+        self.g.explorer.take_stress(2)
+        self.g.steward.take_stress(2)
+        self.assertIn("Day 3", self.play("sleep"))
+        self.reload()
+        self.assertEqual(self.g.state["current_phase"], "explorer")
+        self.assertEqual(self.g.current_room().id, "skerry_shelter")
+        self.assertFalse(any(self.g.explorer.stress))
+        self.assertTrue(any(self.g.steward.stress))
+        before = self.g.seed.motes
+        self.play("south", "south", "seek sun")
+        self.assertEqual(self.g.current_room().id, "ws_shore")
+        self.assertEqual(self.g.seed.motes, before - 1)
+
+    def test_rest_cannot_skip_a_fight(self):
+        for role in ("explorer", "steward"):
+            self.g.in_combat = True
+            room = self.g.current_room()
+            self.assertIn("fight", self.play("rest"))
+            self.assertIs(self.g.current_room(), room)
+            self.assertEqual(self.g.state["day"], 1)
+            self.g.in_combat = False
+            if role == "explorer":
+                self.play("switch steward")
+
+    def test_follower_has_one_location_after_sleep(self):
+        self.g.state["recruited_npcs"] = ["emmy"]
+        npc = self.g.npcs_db["emmy"]
+        npc.update(recruited=True, following=True, location="skerry_central")
+        self.g.rooms["skerry_central"].add_npc("emmy")
+        self.play("east", "south", "seek sun", "seek home")
+        self.assertEqual(npc["location"], "skerry_landing")
+        self.play("rest")
+        self.reload()
+        self.assertEqual(self.g.npcs_db["emmy"]["location"], "skerry_shelter")
+        self.assertFalse(any("emmy" in room.npcs for room in self.g.rooms.values()))
+        self.play("south")
+        self.assertEqual(self.g.npcs_db["emmy"]["location"], "skerry_central")
