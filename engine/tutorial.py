@@ -148,6 +148,9 @@ def hint(game):
         display.info("KEEP or FEED works with the name of a find.")
     elif room and room.id == "skerry_landing":
         display.info("SEEK lets you sense the lights.")
+    elif (room and room.id == "ws_shore" and game.state.get("basket_missed")
+          and not game.state.get("basket_raised")):
+        display.info("What could you toss through the loop and pull back?")
     elif room and room.zone != "skerry" and game._get_void_crossings(room):
         display.info("SEEK HOME calls the thread back.")
     elif room and room.id == "vw_root_wall":
