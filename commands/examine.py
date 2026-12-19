@@ -545,12 +545,12 @@ class ExamineMixin:
                 settled_room_id = npc.get("settled_room")
                 if settled_room_id:
                     sr = self.skerry.get_room(settled_room_id)
-                    display.info(f"  Settled in: {sr.name if sr else settled_room_id}")
+                    display.info(f"  Bed: {sr.name if sr else settled_room_id}")
                 else:
-                    display.info(f"  Settled in: nowhere (unsettled)")
+                    display.info("  Bed: none")
                 house_level = npc.get("house_level", 0)
-                house_names = {0: "none", 1: "tent", 2: "proper house"}
-                display.info(f"  Housing: {house_names.get(house_level, 'unknown')}")
+                house_names = {0: "none", 1: "tent", 2: "house"}
+                display.info(f"  Own tent or house: {house_names.get(house_level, 'unknown')}")
             else:
                 display.info(f"  Location: {npc.get('location', 'unknown')}")
                 display.info(f"  Not yet recruited")

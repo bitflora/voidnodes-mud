@@ -72,9 +72,6 @@ class SkerryMgmtMixin:
         for r in self.skerry.get_all_rooms():
             if required_structure in r.structures:
                 self._relocate_npc(npc_id, npc, r.id)
-                # Hint to settle if not already settled in this room
-                if npc.get("settled_room") != r.id:
-                    display.info(f"  Tip: SETTLE {npc['name'].upper()} IN {r.name.upper()} to give them a permanent bed there.")
                 return
 
     def _count_settled_in_room(self, room_id):
@@ -146,6 +143,10 @@ class SkerryMgmtMixin:
                 display.error(f"{target_room.name} isn't a place anyone can live.")
                 return
 
+            if npc.get("settled_room") == target_room.id:
+                display.info(f"{npc['name']} already has a bed here.")
+                return
+
             # Check bed capacity
             settled_count = self._count_settled_in_room(target_room.id)
             if settled_count >= target_room.max_workers:
@@ -170,7 +171,7 @@ class SkerryMgmtMixin:
                 display.success(f"{npc['name']} moves from {old_label} to {target_room.name}.")
             else:
                 display.success(f"{npc['name']} settles into {target_room.name}.")
-            display.info(f"  Master task: {master_task}")
+            display.info(f"  {npc['name']} has a bed there. Job: {master_task}.")
             self._log_event("npc_settled", comic_weight=3,
                             npc_name=npc["name"], npc_id=npc_id,
                             room=target_room.name, task=master_task)
