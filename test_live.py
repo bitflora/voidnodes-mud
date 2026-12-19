@@ -180,3 +180,35 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(resumed.view("1"), (2, "skerry_shelter"))
         self.assertEqual(resumed.view("2"), (2, before))
         self.assertEqual(resumed.role("2"), "steward")
+
+    async def test_return_keeps_live_garden_work_in_place(self):
+        for size in (2, 3, 4):
+            with self.subTest(size=size):
+                server = await self.start(self.world())
+                seats = range(1, size + 1)
+                for seat in seats:
+                    await self.connect(seat)
+                for line in ("switch steward", "dig a garden north of junkyard",
+                             "north", "plant vine"):
+                    await self.send(2, line)
+                for line in ("east", "south", "seek sun", "seek home"):
+                    await self.send(1, line)
+                self.assertIn("did not run", await self.send(2, "rest"))
+                self.assertEqual(self.session.view("1"), (2, "skerry_landing"))
+                self.assertEqual(self.session.view("2"), (2, "skerry_garden"))
+                game = self.session.game
+                self.assertEqual(game.agents_db[game.steward_name.lower()]["location"],
+                                 "skerry_garden")
+                for seat in seats:
+                    await self.leave(seat)
+                server.close()
+                await server.wait_closed()
+                server = await self.start(self.world(resume=True))
+                for seat in seats:
+                    room = "Small Garden" if seat == 2 else "Landing Pad"
+                    self.assertIn(room, await self.connect(seat))
+                self.assertIn("1/3", await self.send(2, "survey"))
+                for seat in seats:
+                    await self.leave(seat)
+                server.close()
+                await server.wait_closed()

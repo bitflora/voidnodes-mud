@@ -90,3 +90,19 @@ class SharedTurnTests(unittest.TestCase):
         self.assertEqual(game.state["shared_turns"]["active"], 2)
         self.assertEqual(game.seed.motes, before - 1)
         self.assertEqual(game.explorer.inventory.count("wax_feather"), 1)
+
+    def test_return_preserves_shared_work_and_solo_dawn(self):
+        for size in (1, 2, 3, 4):
+            with self.subTest(size=size):
+                handoff = ("pass",) if size > 1 else ()
+                game, _ = self.terminal(
+                    "skip", f"players {size}", "switch steward",
+                    "dig a garden north of junkyard", "north", "plant vine",
+                    *handoff, "switch explorer", "east", "south", "seek sun",
+                    "seek home", "save")
+                slot = save._slot_name_for(game.state["world_seed_name"])
+                resumed, _ = self.terminal(*handoff, "switch steward", slot=slot)
+                self.assertEqual(resumed.state["day"], 2)
+                self.assertEqual(resumed.skerry.get_plot(1)["plant"]["growth"], 1)
+                expected = "skerry_garden" if size > 1 else "skerry_shelter"
+                self.assertEqual(resumed.current_room().id, expected)
