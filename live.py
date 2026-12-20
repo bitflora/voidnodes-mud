@@ -9,7 +9,7 @@ import socket
 from contextlib import redirect_stdout
 from getpass import getpass
 
-from engine import parser, save
+from engine import display, parser, save
 from main import Game, _parse_repeat_prefix
 
 ADDRESS = ("127.0.0.1", 49634)
@@ -259,6 +259,7 @@ def join():
 
 
 def main():
+    display.ensure_utf8_console()
     args = argparse.ArgumentParser()
     args.add_argument("mode", choices=("host", "join"))
     if args.parse_args().mode == "join":
