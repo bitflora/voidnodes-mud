@@ -9,7 +9,7 @@ import socket
 from contextlib import redirect_stdout
 from getpass import getpass
 
-from engine import display, parser, save
+from engine import display, parser, recruit, save, social
 from main import Game, _parse_repeat_prefix
 
 ADDRESS = ("127.0.0.1", 49634)
@@ -117,23 +117,34 @@ class Session:
         self.game = game
         self.connected = set()
         self.code = secrets.token_hex(6)
-        self.pending_text = ""
-        if game.in_recruit:
-            with redirect_stdout(io.StringIO()) as out:
-                game._handle_recruit_input("")
-            self.pending_text = out.getvalue()
-        elif game.in_compel:
-            with redirect_stdout(io.StringIO()) as out:
-                game._present_compel(game.compel_data, game.compel_data.get("_environmental", False))
-            self.pending_text = out.getvalue()
-        elif game.in_combat:
-            self.pending_text = "You are in a fight.\n"
-        elif game.in_social_encounter:
-            self.pending_text = "You are still in a talk.\n"
-        elif getattr(game, "_overflow_confirmed", None):
-            self.pending_text = "Your pack is full.\n"
-        elif game.pending_invoke_bonus:
-            self.pending_text = "You have a boost for your next roll.\n"
+
+    def _pending_text(self):
+        """Show the current choice, never the last turn's transcript."""
+        game = self.game
+        with redirect_stdout(io.StringIO()) as out:
+            if game.in_compel:
+                # Presenting a compel sets flags. Keep the live turn untouched.
+                view = copy.deepcopy(game)
+                view._present_compel(view.compel_data, view.compel_data.get("_environmental", False))
+            elif game.in_recruit:
+                board = game.recruit_state
+                recruit.display_board(board, board["npc_name"])
+            elif game.in_social_encounter:
+                talk = game.social_encounter_state
+                if talk["type"] == "challenge":
+                    social.display_challenge_step(talk["encounter_def"], talk["current_step"])
+                else:
+                    social.display_contest_round(talk, char=game.current_character())
+            elif game.in_combat:
+                print("You are in a fight.")
+            item = getattr(game, "_overflow_confirmed", None)
+            if item:
+                name = game.items_db.get(item, {}).get("name", "This item")
+                print(f"Your pack is full. {name} won't fit.")
+                print("A try costs 1 fate point. You may still fail.")
+            if game.pending_invoke_bonus:
+                print("You have a boost for your next roll.")
+        return out.getvalue()
 
     def role(self, seat):
         return self.game.state.get("live_roles", {}).get(seat, "explorer")
@@ -183,7 +194,6 @@ class Session:
             state.pop("live_owner", None)
         game.save_game(silent=True)
         self.game = game
-        self.pending_text = out.getvalue() if state.get("live_owner") else ""
         return out.getvalue()
 
     async def handle(self, reader, writer):
@@ -206,7 +216,7 @@ class Session:
             if owner:
                 reply += f"Player {owner} has a move to finish.\n"
                 if seat == owner:
-                    reply += self.pending_text
+                    reply += self._pending_text()
             while True:
                 seen = self.view(seat)
                 writer.write((json.dumps([reply, self.prompt(seat)]) + "\n").encode())
