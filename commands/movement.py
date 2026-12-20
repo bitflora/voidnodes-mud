@@ -83,10 +83,28 @@ class MovementMixin:
         status = self.state.get("artifacts_status", {}).get(art_id)
         return status in ("kept", "fed", "given", "stored", "spent")
 
-    def _can_visit_entry(self, zone_id):
-        return zone_id in self.state.get("beacons", {}) or (
-            "signal_beacon" in self.explorer.inventory and self.seed.max_beacons > 0
-        )
+    def _beacon_limit(self):
+        if self.seed.max_beacons == 0:
+            return "I must grow before I can light a beacon."
+        if len(self.state.get("beacons", {})) >= self.seed.max_beacons:
+            return "All my beacons are in use."
+        return None
+
+    def _entry_block(self, zone_id):
+        """An existing light stays in reach even when all slots are full."""
+        if zone_id in self.state.get("beacons", {}):
+            return None
+        limit = self._beacon_limit()
+        if limit:
+            return limit
+        if "signal_beacon" not in self.explorer.inventory:
+            return "You need a beacon in your pack."
+        return None
+
+    def _entry_note(self, zone_id):
+        if zone_id in self.state.get("beacons", {}):
+            return "A beacon shines here."
+        return self._entry_block(zone_id) or "You can set a beacon here."
 
     def _show_landing_pad_destinations(self, room):
         """Show available void destinations from the landing pad."""
@@ -115,15 +133,13 @@ class MovementMixin:
         display.seed_speak("I sense nodes in the void...")
         for zone_id, aspect, depleted in destinations:
             if depleted:
-                print(f"    {display.DIM}{aspect} (cleared • beacon trips only){display.RESET}")
+                print(f"    {display.DIM}{aspect} (cleared • {self._entry_note(zone_id)}){display.RESET}")
             else:
                 print(f"    {display.aspect_text(aspect)}")
         print()
         example = next((aspect for _, aspect, spent in destinations if not spent), None)
         if example:
             display.seed_speak("Seek a light by its words.")
-        else:
-            display.seed_speak("Bring a beacon to visit a place you cleared.")
         print(f"  {display.DIM}(It costs 1 mote to go. Home is free. {self.seed_name} has {self.seed.motes}.){display.RESET}")
 
 
@@ -178,7 +194,15 @@ class MovementMixin:
         self.seed.spend_motes(1)
         display.seed_speak(f"That trip cost 1 mote. I have {self.seed.motes} left.")
 
-    def _pay_for_launch(self):
+    def _pay_for_launch(self, zone_id):
+        if zone_id == "skerry":
+            return True  # Home is free.
+        if self._is_zone_depleted(zone_id):
+            block = self._entry_block(zone_id)
+            if block:
+                display.seed_speak(block)
+                return False
+
         # A steward out on a beacon trip still needs a mote to get back.
         steward = self.rooms.get(self.state.get("steward_location"))
         away = steward and steward.zone != "skerry"
@@ -227,17 +251,8 @@ class MovementMixin:
             self._show_landing_pad_destinations(room)
             return
 
-        # Allow a return to the entry to place or pick up a beacon.
-        if target_room.zone != "skerry" and self._is_zone_depleted(target_room.zone):
-            if not self._can_visit_entry(target_room.zone):
-                display.info("Bring a beacon to mark this place. Then you can come back.")
-                return
-
-        # Travel costs 1 mote (returning home is free)
-        if target_room.zone != "skerry":
-            if not self._pay_for_launch():
-                return
-        # Move and FWOOM
+        if not self._pay_for_launch(target_room.zone):
+            return
         target_id = room.exits[direction]
         phase = self.state["current_phase"]
         self.state[f"{phase}_location"] = target_id
@@ -409,15 +424,8 @@ class MovementMixin:
                 return
             direction = list(crossings.keys())[0]
             target_room = crossings[direction]
-            # Depleted check
-            if (target_room.zone != "skerry" and self._is_zone_depleted(target_room.zone)
-                    and not self._can_visit_entry(target_room.zone)):
-                display.info("Bring a beacon to go back.")
+            if not self._pay_for_launch(target_room.zone):
                 return
-            # Mote cost (returning home is free)
-            if target_room.zone != "skerry":
-                if not self._pay_for_launch():
-                    return
             target_id = room.exits[direction]
             phase = self.state["current_phase"]
             self.state[f"{phase}_location"] = target_id
@@ -495,7 +503,7 @@ class MovementMixin:
                 display.seed_speak("Are you ready to come home?")
                 display.narrate("The thread tugs at your wrist.")
             elif self._is_zone_depleted(target_room.zone):
-                display.seed_speak("Use SEEK with a beacon to go back.")
+                display.seed_speak(self._entry_note(target_room.zone))
             else:
                 aspect = self._get_zone_aspect_for_zone(target_room.zone)
                 if aspect:
@@ -503,7 +511,7 @@ class MovementMixin:
             return
 
         if self.state["current_phase"] == "explorer" and self._is_zone_depleted(room.zone) and room.id == self.state["zones"][room.zone]["entry_room"]:
-            display.info("Only the steward can go on. PLACE BEACON or SEEK HOME.")
+            display.info("Only the steward can go on.")
             return
 
         # Move
