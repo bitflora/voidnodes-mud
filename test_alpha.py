@@ -127,6 +127,60 @@ class AlphaTests(unittest.TestCase):
         self.assertEqual(self.g.state["zones_cleared"], 0)
         self.assertNotIn(self.art, self.g.explorer.inventory)
 
+    def test_cleared_steps_after_both_choices(self):
+        for choice in ("keep", "feed"):
+            with self.subTest(choice=choice):
+                self.g = Game()
+                self.g.new_game()
+                self.play("skip", "east", "south", "seek sun", "north", "take feather",
+                          "south", "seek home", choice + " feather", "save")
+                slot = save._slot_name_for(self.g.state["world_seed_name"])
+                self.g = Game()
+                self.g.load(slot)
+                self.assertEqual(self.g.seed.max_beacons, 1)
+                fare = self.g.seed.motes
+                for command in ("seek", "down", "seek sun"):
+                    self.g._destinations_shown_this_turn = False
+                    with redirect_stdout(io.StringIO()) as out:
+                        self.play(command)
+                    self.assertIn("You need a beacon in your pack.", out.getvalue())
+                    self.assertEqual(self.g.current_room().id, "skerry_landing")
+                    self.assertEqual(self.g.seed.motes, fare)
+
+    def test_beacon_limits_before_paying_for_a_trip(self):
+        self.play("seek sun", "north", "take feather", "south", "seek home", "keep feather")
+        self.g.explorer.add_to_inventory("signal_beacon")
+        # A small seed in an older world with only one crossing.
+        self.g.seed.growth_stage = 0
+        self.g.seed.total_motes_fed = 0
+        self.g.current_room().exits = {"down": "ws_shore"}
+        for reason in ("must grow", "All my beacons are in use"):
+            fare = self.g.seed.motes
+            for command in ("enter void", "seek sun", "down"):
+                with redirect_stdout(io.StringIO()) as out:
+                    self.play(command)
+                self.assertIn(reason, out.getvalue())
+                self.assertEqual(self.g.current_room().id, "skerry_landing")
+                self.assertEqual(self.g.seed.motes, fare)
+            if self.g.seed.max_beacons == 0:
+                self.g.seed.feed(30)
+                self.g.state["beacons"] = {"debris_field": "df_entrance"}
+
+        self.g.seed.feed(45)
+        fare = self.g.seed.motes
+        self.play("enter void", "place beacon", "seek home", "save")
+        self.g = Game()
+        self.g.load("tuft")
+        self.assertEqual(len(self.g.state["beacons"]), self.g.seed.max_beacons)
+        with redirect_stdout(io.StringIO()) as out:
+            self.play("seek", "down", "seek sun", "place beacon", "reclaim beacon")
+        self.assertIn("A beacon shines here.", out.getvalue())
+        self.assertIn("There's already a beacon here.", out.getvalue())
+        self.assertEqual(self.g.current_room().id, "ws_shore")
+        self.assertEqual(self.g.seed.motes, fare - 2)
+        self.assertEqual(self.g.explorer.inventory.count("signal_beacon"), 1)
+        self.assertEqual(self.g.state["beacons"], {"debris_field": "df_entrance"})
+
     def test_beacon_round_trip_and_reload(self):
         self.carry()
         self.play("keep " + self.name, "seek dead ship")

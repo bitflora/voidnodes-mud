@@ -964,25 +964,13 @@ class ItemsMixin:
             display.narrate("This zone hasn't been cleared yet.")
             return
 
-        # Must have a signal_beacon in inventory
-        if "signal_beacon" not in char.inventory:
-            display.narrate("You don't have a Signal Beacon to place.")
-            return
-
-        # Check max_beacons is non-zero
-        if self.seed.max_beacons == 0:
-            display.narrate(f"The {self.seed_name} isn't strong enough to sustain beacons yet.")
-            return
-
-        # Check beacon capacity
-        beacons = self.state.get("beacons", {})
-        if len(beacons) >= self.seed.max_beacons:
-            display.narrate(f"The {self.seed_name} can only sustain {self.seed.max_beacons} beacon(s) at this growth stage.")
-            return
-
-        # Check zone doesn't already have a beacon
-        if zone_id in beacons:
+        if zone_id in self.state.get("beacons", {}):
             display.narrate("There's already a beacon here.")
+            return
+
+        block = self._entry_block(zone_id)
+        if block:
+            display.seed_speak(block)
             return
 
         # Success
