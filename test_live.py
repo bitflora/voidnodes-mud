@@ -157,6 +157,86 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.world(True).game.state["day"], 1)
         await self.leave(1)
 
+    async def test_rejoin_shows_board_after_blocked_switch(self):
+        await self.start(self.world())
+        for seat in (1, 2, 3, 4):
+            await self.connect(seat)
+        for move in ("east", "south", "seek dead ship"):
+            await self.send(4, move)
+        npc = self.session.game.current_room().npcs[0]
+        await self.send(4, "recruit " + npc)
+        self.assertIn("finish", (await self.send(4, "switch steward")).lower())
+        board = self.session.game.recruit_state
+        pos = board["pos"]
+        await self.leave(4)
+        for seat in (1, 2, 3):
+            self.assertIn("Player 4", await self.send(seat, "rest"))
+            await self.leave(seat)
+        self.assertNotIn("Recruiting", await self.connect(1))
+        before = random.getstate()
+        self.assertIn("Recruiting " + board["npc_name"], await self.connect(4))
+        self.assertEqual(random.getstate(), before)
+        self.assertEqual(board["pos"], pos)
+        step = recruit.get_available_directions(board)[0]
+        await self.send(4, step)
+        self.assertNotEqual(self.session.game.recruit_state["pos"], pos)
+        await self.leave(4)
+        await self.leave(1)
+
+    async def test_pack_cost_survives_restart_for_owner_only(self):
+        session = self.world()
+        game = session.game
+        game.state["explorer_location"] = "df_cargo_bay"
+        size = game._get_item_size("wire")
+        game.explorer.slot_capacity[size] = game._count_slots_used(game.explorer)[size]
+        points = game.explorer.fate_points
+        server = await self.start(session)
+        await self.connect(2)
+        self.assertIn("1 FP", await self.send(2, "get wire"))
+        await self.leave(2)
+        server.close()
+        await server.wait_closed()
+
+        await self.start(self.world(resume=True))
+        self.assertNotIn("Wire", await self.connect(1))
+        self.assertIn("Player 2", await self.send(1, "get wire"))
+        reply = await self.connect(2)
+        self.assertIn("Wire", reply)
+        self.assertIn("1 fate point", reply)
+        self.assertEqual(self.session.game.explorer.fate_points, points)
+        await self.send(2, "get wire")
+        self.assertEqual(self.session.game.explorer.fate_points, points - 1)
+        self.assertNotIn("live_owner", self.session.game.state)
+        self.assertNotIn("must finish", await self.send(1, "look"))
+        self.assertEqual(self.world(True).game.explorer.fate_points, points - 1)
+        await self.leave(2)
+        await self.leave(1)
+
+    async def test_restart_shows_current_talk_only_to_owner(self):
+        encounters = save.load_data_file("encounters.json")
+        for key in ("tool_dispute", "skeptic_debate"):
+            with self.subTest(key=key):
+                session = self.world()
+                game = session.game
+                enc = encounters[key]
+                with redirect_stdout(io.StringIO()):
+                    game._start_encounter(key, enc, "dax", game.npcs_db["dax"])
+                if enc["type"] == "challenge":
+                    session.turn("3", "attempt", session.view("3"))
+                    expected = enc["steps"][1]["prompt"]
+                else:
+                    session.turn("3", "1", session.view("3"))
+                    expected = "Round 2"
+                server = await self.start(self.world(resume=True))
+                self.assertNotIn(expected, await self.connect(1))
+                self.assertIn(expected, await self.connect(3))
+                self.assertEqual(self.session.game.social_encounter_state,
+                                 session.game.social_encounter_state)
+                await self.leave(1)
+                await self.leave(3)
+                server.close()
+                await server.wait_closed()
+
     def test_mid_talk_save_and_return(self):
         s = self.world()
         s.game.state["explorer_location"] = "skerry_landing"
