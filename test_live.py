@@ -27,10 +27,11 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
         g = LiveGame()
         with redirect_stdout(io.StringIO()):
             if resume:
-                g.load("tuft")
+                g.load(self.slot)
             else:
                 g.new_game()
                 g.cmd_skip([])
+                self.slot = save._slot_name_for(g.state["world_seed_name"])
         g.running = True
         return Session(g)
 
@@ -62,6 +63,38 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await asyncio.wait_for(reader.read(), 5), b"")
         writer.close()
         await writer.wait_closed()
+
+    async def test_same_role_look_and_smaller_restart(self):
+        for size in (2, 3, 4):
+            for role in ("explorer", "steward"):
+                with self.subTest(size=size, role=role):
+                    seats = range(1, size + 1)
+                    server = await self.start(self.world())
+                    for n in seats:
+                        await self.connect(n)
+                        if role == "steward":
+                            await self.send(n, "switch steward")
+                    await self.send(1, "east")
+                    before = self.session.game
+                    motes = before.seed.motes
+                    for n in range(2, size + 1):
+                        reply = await self.send(n, "LOOK" if n == 2 else "l")
+                        self.assertIn("Four paths meet here", reply)
+                        self.assertIs(self.session.game, before)
+                    await self.send(size, "west")
+                    self.assertIn("did not run", await self.send(1, "east"))
+                    for n in seats:
+                        await self.leave(n)
+                    server.close()
+                    await server.wait_closed()
+
+                    server = await self.start(self.world(resume=True))
+                    self.assertIn(f"{role} · Day 1 · The Junkyard", await self.connect(size))
+                    self.assertEqual(self.session.game.seed.motes, motes)
+                    self.assertIn("Four paths meet here", await self.send(size, "east"))
+                    await self.leave(size)
+                    server.close()
+                    await server.wait_closed()
 
     async def test_live_groups(self):
         for size in (2, 3, 4):

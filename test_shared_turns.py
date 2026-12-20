@@ -32,6 +32,26 @@ class SharedTurnTests(unittest.TestCase):
                 game.run()
         return game, out.getvalue()
 
+    def test_one_role_through_handoffs_and_smaller_restart(self):
+        for size in (2, 3, 4):
+            for role in ("explorer", "steward"):
+                with self.subTest(size=size, role=role):
+                    lines = ["skip", f"players {size}"]
+                    if role == "steward":
+                        lines.append("switch steward")
+                    for seat in range(size):
+                        lines.extend(["east" if seat % 2 == 0 else "west", "pass"])
+                    game, _ = self.terminal(*lines)
+                    slot = save._slot_name_for(game.state["world_seed_name"])
+                    move = "west" if size % 2 else "east"
+                    resumed, log = self.terminal("players 1", "look", move, slot=slot)
+                    self.assertIn(game.current_room().name, log)
+                    self.assertNotEqual(game.current_room().id, resumed.current_room().id)
+                    self.assertNotIn("shared_turns", resumed.state)
+                    self.assertEqual(resumed.state["current_phase"], role)
+                    self.assertEqual(resumed.state["day"], 1)
+                    self.assertEqual(resumed.seed.motes, game.seed.motes)
+
     def test_each_group_stays_switches_and_resumes(self):
         for size in (2, 3, 4):
             with self.subTest(size=size):

@@ -152,6 +152,14 @@ class Session:
         if owner and owner != seat:
             return f"Player {owner} must finish this move first.\n"
         if seen != self.view(seat):
+            # A room read can catch up safely. Focus only a copy so this
+            # cannot consume reports, answer a choice or write a turn.
+            if not owner and self.game.running and parser.parse(raw) == ("look", []):
+                view = copy.deepcopy(self.game)
+                with redirect_stdout(io.StringIO()) as out:
+                    view.focus(self.role(seat))
+                    view.cmd_look([])
+                return out.getvalue()
             return "The day or place has changed. Your move did not run.\n"
         if not self.game.running:
             return "The game has ended.\n"
