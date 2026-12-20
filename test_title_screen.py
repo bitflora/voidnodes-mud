@@ -9,6 +9,9 @@ fixes this. See issue #41.
 import io
 import sys
 import unittest
+from unittest.mock import patch
+
+import live
 
 from engine import display
 
@@ -42,6 +45,20 @@ class TitleScreenEncodingTests(unittest.TestCase):
 
         self.assertEqual(sys.stdout.encoding.lower(), "utf-8")
         self.assertEqual(sys.stderr.encoding.lower(), "utf-8")
+
+    def test_live_console_before_host_and_join(self):
+        for mode in ("host", "join"):
+            buf = io.BytesIO()
+            stream = io.TextIOWrapper(buf, encoding="cp1252")
+            with self.subTest(mode=mode), patch.object(sys, "stdout", stream), \
+                    patch.object(sys, "stderr", io.StringIO()), \
+                    patch.object(sys, "argv", ["live.py", mode]), \
+                    patch.object(live.socket, "create_server"), patch.object(live, "save"), \
+                    patch.object(live.LiveGame, "start", side_effect=display.title_screen), \
+                    patch.object(live, "join", side_effect=lambda: print("✧ The ground hums.")):
+                live.main()
+                stream.flush()
+                self.assertIn("╔" if mode == "host" else "✧", buf.getvalue().decode("utf-8"))
 
     def test_title_prints_after_fix_under_cp1252(self):
         buf = io.BytesIO()
