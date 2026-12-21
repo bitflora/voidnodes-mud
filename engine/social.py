@@ -674,7 +674,7 @@ def display_challenge_step(enc, step_idx):
     print(f"  Skill: {step['skill']} (DC +{step.get('dc', 2)})")
     print()
     print(f"  > {display.BOLD}ATTEMPT{display.RESET}    Roll {step['skill']} vs DC {step.get('dc', 2)}")
-    print(f"  > {display.BOLD}INVOKE{display.RESET}     Spend FP for +2, then roll")
+    print(f"  > {display.BOLD}INVOKE{display.RESET}     Spend 1 fate point for a boost.")
     print(f"  > {display.BOLD}CONCEDE{display.RESET}    Walk away (minor penalty)")
     print()
 

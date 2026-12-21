@@ -32,6 +32,28 @@ class SharedTurnTests(unittest.TestCase):
                 game.run()
         return game, out.getvalue()
 
+    def test_solo_boost_without_a_skill_list(self):
+        game, log = self.terminal("skip", "invoke", "invoke trash", "invoke",
+                                  "scavenge", "scavenge")
+        self.assertIn("+2 for any skill", log)
+        self.assertEqual(log.count("Investigate+2"), 1)
+        self.assertEqual(game.explorer.fate_points, 2)
+        self.assertEqual(game.pending_invoke_bonus, 0)
+
+    def test_shared_boost_is_paid_once_and_keeps_its_skill(self):
+        game, log = self.terminal("skip", "players 2", "invoke leader", "pass",
+                                  "invoke warrior", "invoke")
+        self.assertEqual(game.explorer.fate_points, 2)
+        self.assertEqual(game.pending_invoke_aspect, "Reluctant Leader")
+        self.assertIn("Rapport", game.pending_invoke_affinity)
+        self.assertIn("+1", log)
+        game, log = self.terminal("east", "south", "seek dead ship", slot="tuft")
+        npc = game.current_room().npcs[0]
+        with redirect_stdout(io.StringIO()) as out:
+            game.handle_command("recruit", [npc])
+        self.assertIn("Rapport+2", out.getvalue())
+        self.assertEqual(game.pending_invoke_bonus, 0)
+
     def test_one_role_through_handoffs_and_smaller_restart(self):
         for size in (2, 3, 4):
             for role in ("explorer", "steward"):

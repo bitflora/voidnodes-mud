@@ -473,7 +473,7 @@ def display_help(phase, seed_name="Tuft"):
         ("WEAR <item>", "Put on clothes or a rare item"),
         ("REMOVE <item>", "Take it off"),
         ("KEEP <item>", "Keep a rare item for its power"),
-        ("INVOKE <aspect>", "Spend a fate point for +2 on next action"),
+        ("INVOKE <aspect>", "Spend 1 fate point for a boost."),
         ("ASPECTS", "Show your aspects"),
         ("CRAFT <recipe>", "Craft an item from materials"),
         ("RECIPES", "List known recipes"),

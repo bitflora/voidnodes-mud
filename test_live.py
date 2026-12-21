@@ -146,6 +146,34 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
         await self.leave(1)
         await self.leave(2)
 
+    async def test_paid_boost_survives_switch_attempt_and_restart(self):
+        server = await self.start(self.world())
+        await self.connect(1)
+        await self.send(1, "switch steward")
+        points = self.session.game.steward.fate_points
+        await self.send(1, "invoke healer")
+        await self.send(1, "invoke strength")
+        self.assertEqual(self.session.game.steward.fate_points, points - 1)
+        self.assertIn("boost", await self.send(1, "switch explorer"))
+        await self.leave(1)
+        server.close()
+        await server.wait_closed()
+
+        await self.start(self.world(resume=True))
+        await self.connect(2)
+        self.assertIn("Player 1", await self.send(2, "rest"))
+        self.assertIn("Healer", await self.connect(1))
+        self.assertIn("boost", await self.send(1, "invoke strength"))
+        self.assertIn("Investigate+1", await self.send(1, "scavenge"))
+        self.assertEqual(self.session.game.steward.fate_points, points - 1)
+        self.assertNotIn("live_owner", self.session.game.state)
+        self.assertIn("You are the explorer", await self.send(1, "switch explorer"))
+        self.assertIn("You are the steward", await self.send(2, "switch steward"))
+        await self.send(2, "invoke strength")
+        self.assertEqual(self.session.game.steward.fate_points, points - 2)
+        await self.leave(1)
+        await self.leave(2)
+
     async def test_disk_failure_discards_move(self):
         s = self.world()
         await self.start(s)

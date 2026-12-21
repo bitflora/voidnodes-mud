@@ -91,8 +91,10 @@ class LiveGame(Game):
 
     def act(self, raw):
         cmd, args = parser.parse(raw)
-        if cmd == "switch" and (self.unresolved() or self.in_compel or self.pending_invoke_bonus):
+        if cmd == "switch" and (self.unresolved() or self.in_compel):
             print("Finish your move first.")
+        elif cmd == "switch" and self.pending_invoke_bonus:
+            print("Use your boost on a roll before you switch.")
         elif cmd in ("pass", "players"):
             print("Each player has a turn here. Use SWITCH to pick a role.")
         elif self.in_compel:
@@ -143,7 +145,7 @@ class Session:
                 print(f"Your pack is full. {name} won't fit.")
                 print("A try costs 1 fate point. You may still fail.")
             if game.pending_invoke_bonus:
-                print("You have a boost for your next roll.")
+                game._show_roll_boost()
         return out.getvalue()
 
     def role(self, seat):

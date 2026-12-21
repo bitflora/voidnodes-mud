@@ -202,8 +202,21 @@ class CombatMixin:
         # Outside combat/recruitment — floating invoke for next skill check
         self._general_invoke(args)
 
+    def _show_roll_boost(self):
+        if self.pending_invoke_bonus:
+            print(f"Your next roll has a boost from {self.pending_invoke_aspect}.")
+            if self.pending_invoke_affinity:
+                skills = ", ".join(self.pending_invoke_affinity)
+                print(f"+2 for {skills}. +1 for other skills.")
+            else:
+                print("+2 for any skill.")
+        else:
+            print("A boost costs 1 fate point. It lasts for one roll.")
+            print("A skill on the list gets +2. Other skills get +1.")
+            print("No list? All skills get +2.")
+
     def _general_invoke(self, args):
-        """Invoke an aspect outside combat/recruitment. Stores a floating +2 for the next roll."""
+        """Invoke an aspect outside combat/recruitment. Hold one boost for the next roll."""
         char = self.current_character()
         all_aspects = aspects.collect_invokable_aspects(self, context="combat")
 
@@ -226,9 +239,12 @@ class CombatMixin:
                 for a, source, aff in used:
                     print(f"    {display.DIM}\u2717 {a} ({source}){display.RESET}")
             print()
-            display.info("  INVOKE <aspect> to gain +2 on your next skill check.")
-            if self.pending_invoke_bonus > 0:
-                display.info(f"  (Already invoking: {display.aspect_text(self.pending_invoke_aspect)})")
+            self._show_roll_boost()
+            return
+
+        if self.pending_invoke_bonus:
+            self._show_roll_boost()
+            display.info("You spent no more points.")
             return
 
         raw = " ".join(args)
@@ -269,7 +285,7 @@ class CombatMixin:
         if not self.state.get("_invoke_hint"):
             self.state["_invoke_hint"] = True
 
-        display.success(f"You invoke {display.aspect_text(found)} — +2 on your next action.")
+        self._show_roll_boost()
         self._log_event("aspect_invoked", comic_weight=2,
                         aspect=found, effect="general", context="exploration")
         display.info(f"  (Fate Points remaining: {char.fate_points})")
@@ -387,8 +403,7 @@ class CombatMixin:
             print()
             print(f"  {display.DIM}INVOKE <aspect> [PUSH|COUNTER|RESTORE]{display.RESET}")
         else:
-            # Social encounters (challenge/contest): invoke is just +2 to next roll
-            print(f"  Effect: {display.BOLD}+2{display.RESET} on your next roll")
+            self._show_roll_boost()
             print()
             print(f"  {display.DIM}INVOKE <aspect>{display.RESET}")
         print()
