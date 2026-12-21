@@ -157,21 +157,25 @@ class Session:
         day, room = self.view(seat)
         return f"Player {seat} · {self.role(seat)} · Day {day} · {self.game.rooms[room].name} > "
 
+    def _wait_message(self, owner):
+        if owner in self.connected:
+            return f"Player {owner} must finish this move first.\n"
+        return f"Player {owner} is away. Seat {owner} is free. A friend can join in that seat.\n"
+
     def turn(self, seat, raw, seen):
         raw = raw.strip()
         owner = self.game.state.get("live_owner")
-        if owner and owner != seat:
-            return f"Player {owner} must finish this move first.\n"
-        if seen != self.view(seat):
-            # A room read can catch up safely. Focus only a copy so this
-            # cannot consume reports, answer a choice or write a turn.
-            if not owner and self.game.running and parser.parse(raw) == ("look", []):
+        waiting = owner and owner != seat
+        if waiting or seen != self.view(seat):
+            note = self._wait_message(owner) if waiting else ""
+            # A room read on a copy cannot answer a choice or change focus.
+            if owner != seat and self.game.running and parser.parse(raw) == ("look", []):
                 view = copy.deepcopy(self.game)
                 with redirect_stdout(io.StringIO()) as out:
                     view.focus(self.role(seat))
                     view.cmd_look([])
-                return out.getvalue()
-            return "The day or place has changed. Your move did not run.\n"
+                return note + out.getvalue()
+            return note or "The day or place has changed. Your move did not run.\n"
         if not self.game.running:
             return "The game has ended.\n"
         if not raw:
@@ -214,9 +218,11 @@ class Session:
             reply = "You have joined. Type LEAVE to go.\n"
             owner = self.game.state.get("live_owner")
             if owner:
-                reply += f"Player {owner} has a move to finish.\n"
                 if seat == owner:
+                    reply += f"Player {owner} has a move to finish.\n"
                     reply += self._pending_text()
+                else:
+                    reply += self._wait_message(owner)
             while True:
                 seen = self.view(seat)
                 writer.write((json.dumps([reply, self.prompt(seat)]) + "\n").encode())

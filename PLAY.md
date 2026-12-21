@@ -91,7 +91,9 @@ Play the opening once. On day one, the host shows a code.
    check the new prompt. Your old move will not run.
 5. Type `LEAVE` to drop out. Join with the same number to come back.
    A fight, talk, pack choice or boost can hold a turn. Use that seat
-   to finish it. A friend can take the seat once you leave.
+   to finish it. While you wait, `LOOK` still shows your room.
+   If the seat is free, a friend can join with that number.
+   To change seats, type `LEAVE` first. Then join again.
 
 The host saves each move. To stop, press Ctrl-C in the host window.
 Run the host again and pick the world. Use the new code. Live games
