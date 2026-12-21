@@ -157,6 +157,34 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.world(True).game.state["day"], 1)
         await self.leave(1)
 
+    async def test_waiting_player_can_look_and_rejoin_an_open_seat(self):
+        await self.start(self.world())
+        await self.connect(1)
+        await self.send(1, "switch steward")
+        await self.connect(2)
+        for move in ("east", "south", "seek dead ship"):
+            await self.send(2, move)
+        npc = self.session.game.current_room().npcs[0]
+        await self.send(2, "recruit " + npc)
+        game = self.session.game
+        before = random.getstate()
+        reply = await self.send(1, "look")
+        self.assertIn("Player 2 must finish", reply)
+        self.assertNotIn("is free", reply)
+        self.assertGreater(reply.count("The Junkyard"), 1)  # room and prompt
+        self.assertNotIn("Recruiting", reply)
+        await self.leave(2)
+        self.assertIn("Seat 2 is free", await self.send(1, "rest"))
+        self.assertIn("Seat 2 is free", await self.send(1, "l"))
+        self.assertIs(self.session.game, game)
+        self.assertEqual(random.getstate(), before)
+        await self.leave(1)
+        self.assertIn("Recruiting", await self.connect(2))
+        self.assertIn("steward", await self.connect(1))
+        self.assertNotIn("is free", await self.send(1, "rest"))
+        await self.leave(2)
+        await self.leave(1)
+
     async def test_rejoin_shows_board_after_blocked_switch(self):
         await self.start(self.world())
         for seat in (1, 2, 3, 4):
@@ -198,7 +226,9 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
         await server.wait_closed()
 
         await self.start(self.world(resume=True))
-        self.assertNotIn("Wire", await self.connect(1))
+        waiting = await self.connect(1)
+        self.assertNotIn("Wire", waiting)
+        self.assertIn("Seat 2 is free", waiting)
         self.assertIn("Player 2", await self.send(1, "get wire"))
         reply = await self.connect(2)
         self.assertIn("Wire", reply)
