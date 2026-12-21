@@ -79,6 +79,25 @@ class HelpTests(unittest.TestCase):
                 self.assertIn("BUILD", text)    # home: raise a skerry structure
                 self.assertIn("PLANT", text)    # home: tend the garden
 
+    def test_switch_works_alone_and_pass_keeps_the_role(self):
+        for role in ("steward", "explorer"):
+            with self.subTest(role=role):
+                text = self.play("help")
+                self.assertIn("SWITCH STEWARD", text)
+                self.assertIn("SWITCH EXPLORER", text)
+                self.assertIn("one screen", text)
+                self.assertIn("PLAYERS 1", text)
+                self.assertIn("alone", self.play("pass"))
+                self.play("switch " + role)
+                self.assertEqual(self.g.state["current_phase"], role)
+                self.assertNotIn("shared_turns", self.g.state)
+                self.play("players 2")
+                self.assertIn("PASS", self.play("help"))
+                self.assertIn(f"Player 2 of 2 · {role}", self.play("pass"))
+                self.assertEqual(self.g.state["current_phase"], role)
+                self.play("players 1")
+                self.assertNotIn("shared_turns", self.g.state)
+
     def test_help_commands_are_recognized_by_the_parser(self):
         # A command HELP advertises must be one the parser can act on, or a
         # player who types it only gets "Unknown command".
