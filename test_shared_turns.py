@@ -54,6 +54,37 @@ class SharedTurnTests(unittest.TestCase):
         self.assertIn("Rapport+2", out.getvalue())
         self.assertEqual(game.pending_invoke_bonus, 0)
 
+    def test_paid_roll_stays_with_its_role_until_used(self):
+        for size in range(1, 5):
+            for role, aspect, other in (("explorer", "leader", "steward"),
+                                        ("steward", "healer", "explorer")):
+                with self.subTest(size=size, role=role):
+                    setup = ["skip"]
+                    if size > 1:
+                        setup.append(f"players {size}")
+                    if role == "steward":
+                        setup.append("switch steward")
+                    setup.append(f"invoke {aspect}")
+                    if size > 1:
+                        setup.append(f"pass {size}")
+                    game, log = self.terminal(*setup, f"switch {other}")
+                    self.assertEqual(game.state["current_phase"], role)
+                    self.assertIn("before you switch", log)
+                    if size > 1:
+                        self.assertEqual(game.state["shared_turns"]["active"], size)
+                        self.assertIn(game.pending_invoke_aspect, log.rsplit(f"Player {size} of", 1)[-1])
+                    points = game.current_character().fate_points
+                    slot = save._slot_name_for(game.state["world_seed_name"])
+                    boost = game.pending_invoke_aspect
+                    game, log = self.terminal(f"switch {other}", "scavenge",
+                                              f"switch {other}", "scavenge", slot=slot)
+                    self.assertIn(f"boost from {boost}", log)
+                    self.assertIn("before you switch", log)
+                    self.assertEqual(log.count("Investigate+1"), 1)
+                    self.assertEqual(game.state["current_phase"], other)
+                    self.assertEqual(getattr(game, role).fate_points, points)
+                    self.assertEqual(game.pending_invoke_bonus, 0)
+
     def test_one_role_through_handoffs_and_smaller_restart(self):
         for size in (2, 3, 4):
             for role in ("explorer", "steward"):

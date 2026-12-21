@@ -359,6 +359,8 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
 
         if "shared_turns" in self.state:
             self._show_turn()
+        elif self.pending_invoke_bonus:
+            self._show_roll_boost()
         if self.in_combat:
             display.warning("You are still in a fight. Try ATTACK or RETREAT.")
         if self.in_compel and self.compel_data:
@@ -768,7 +770,7 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
         role = self.state["current_phase"]
         display.info(f"Player {turns['active']} of {turns['count']} · {role} · {room.name}")
         if self.pending_invoke_bonus:
-            display.info("You still have a boost for your next roll.")
+            self._show_roll_boost()
 
     def _can_pass(self):
         if self.state["current_phase"] == "prologue":
@@ -859,6 +861,10 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
            (phase == "steward" and target_role == "steward"):
             target_name = self.explorer_name if target_role == "explorer" else self.steward_name
             display.seed_speak(f"I'm already focused on {target_name}.")
+            return
+
+        if self.pending_invoke_bonus:
+            display.error("Use your boost on a roll before you switch.")
             return
 
         self._switch_focus(target_role)
