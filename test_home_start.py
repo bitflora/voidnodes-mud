@@ -43,6 +43,38 @@ class HomeStartTests(unittest.TestCase):
         self.play("switch steward", "build small garden north of junkyard", "north")
         self.assertEqual(len(self.g.skerry.get_garden_plots()), 1)
 
+    def test_natural_words_at_white_steps(self):
+        self.play("east", "south", "seek white steps")
+        self.assertIn("rings twice", self.play("inspect the goat bell"))
+        self.play("north")
+        detail = self.play("look feather")
+        self.assertIn("White Feather", detail)
+        for line in ("look at feather", "examine the feather", "read the feather",
+                     "inspect a feather", "LOOK  AT  THE  WHITE FEATHER"):
+            self.assertEqual(self.play(line), detail, line)
+        for take, drop in (("take the feather", "put down the feather"),
+                           ("pick up a feather", "set down feather"),
+                           ("get the white feather", "lay the feather down")):
+            self.play(take)
+            self.assertEqual(self.g.explorer.inventory.count("wax_feather"), 1)
+            self.play(drop)
+            self.reload()
+            self.assertNotIn("wax_feather", self.g.explorer.inventory)
+            self.assertEqual(self.g.current_room().items.count("wax_feather"), 1)
+        self.play("pick up the white feather")
+        self.reload()
+        self.assertEqual(self.g.explorer.inventory.count("wax_feather"), 1)
+
+    def test_object_words_are_local_to_the_action(self):
+        for line in ("put feather", "set feather", "put feather in pack", "lay rope"):
+            self.assertEqual(parser.parse(line)[0], "unknown")
+        self.assertEqual(parser.parse("say pick up the rope"), ("say", ["pick", "up", "the", "rope"]))
+        self.assertEqual(parser.parse("pick up"), ("take", []))
+        self.assertEqual(parser.parse("drop a"), ("drop", []))
+        self.assertEqual(parser.parse("take the"), ("take", []))
+        self.assertEqual(parser.parse("look at an old bell"), ("look", ["old", "bell"]))
+        self.assertEqual(parser.parse("down"), ("go", ["down"]))
+
     def test_vine_to_rope_and_handoff(self):
         self.dig()
         self.play("plant vine")

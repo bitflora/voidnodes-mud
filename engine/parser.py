@@ -15,7 +15,7 @@ DIRECTION_ALIASES = {
 # Command aliases
 COMMAND_ALIASES = {
     "l": "look", "i": "inventory", "inv": "inventory",
-    "x": "look", "examine": "look",
+    "x": "look", "examine": "look", "inspect": "look", "read": "look",
     "equip": "wear", "unequip": "remove", "unwear": "remove",
     "get": "take", "grab": "take", "pick": "take",
     "q": "quit", "exit": "quit",
@@ -175,8 +175,23 @@ def parse(raw_input):
     if verb in DIRECTION_ALIASES:
         return "go", [DIRECTION_ALIASES[verb]]
 
+    # Only an explicit DOWN means drop. PUT alone has no safe default.
+    if verb == "pick" and args[:1] == ["up"]:
+        args = args[1:]
+    elif verb in ("put", "set", "lay"):
+        if args[:1] == ["down"]:
+            verb, args = "drop", args[1:]
+        elif args[-1:] == ["down"]:
+            verb, args = "drop", args[:-1]
+
     # Apply aliases
     verb = COMMAND_ALIASES.get(verb, verb)
+
+    # Keep articles inside names and leave speech and other commands alone.
+    if verb == "look" and args[:1] == ["at"]:
+        args = args[1:]
+    if verb in ("look", "take", "drop") and args and args[0] in ("a", "an", "the"):
+        args = args[1:]
 
     # Normalize direction args for GO
     if verb == "go" and args:
