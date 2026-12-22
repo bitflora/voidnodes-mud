@@ -724,6 +724,10 @@ class ExamineMixin:
         display.narrate(f"Nothing called '{target}' to probe here.")
 
     def cmd_scavenge(self, args):
+        if self.in_combat:
+            display.error("You can't search in a fight.")
+            self._show_fight()
+            return
         if self.state["current_phase"] == "steward":
             room = self.current_room()
             beacons = self.state.get("beacons", {})

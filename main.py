@@ -430,7 +430,7 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
             self._show_roll_boost()
         self._show_talk()
         if self.in_combat:
-            display.warning("You are still in a fight. Try ATTACK or RETREAT.")
+            self._show_fight()
         if self.in_compel and self.compel_data:
             self._present_compel(self.compel_data, self.compel_data.get("_environmental", False))
 

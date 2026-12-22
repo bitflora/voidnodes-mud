@@ -143,7 +143,7 @@ class Session:
             elif game.in_recruit or game.in_social_encounter:
                 game._show_talk()
             elif game.in_combat:
-                print("You are in a fight.")
+                game._show_fight()
             item = getattr(game, "_overflow_confirmed", None)
             if item:
                 name = game.items_db.get(item, {}).get("name", "This item")

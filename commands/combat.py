@@ -9,6 +9,11 @@ from engine.aspects import normalize_aspect
 class CombatMixin:
     """Mixin providing combat commands and helpers for the Game class."""
 
+    def _show_fight(self):
+        foe = self.enemies_db.get(self.combat_target, {}).get("name", "your foe")
+        boxes = "".join("[X]" if used else "[ ]" for used in self.explorer.stress)
+        display.warning(f"You face {foe}. Your stress: {boxes}")
+
     def cmd_attack(self, args):
         if self.state["current_phase"] == "steward":
             self._wrong_phase_narrate("explorer", "combat")
@@ -37,8 +42,11 @@ class CombatMixin:
             # Already in combat — check if re-targeting
             target = " ".join(args).lower()
             enemy_id, enemy_data = self._find_entity(room.enemies, target, self.enemies_db)
-            if enemy_data:
-                self.combat_target = enemy_id
+            if not enemy_data:
+                display.error("No such foe is here.")
+                self._show_fight()
+                return
+            self.combat_target = enemy_id
 
         enemy_data = self.enemies_db.get(self.combat_target)
         if not enemy_data:
