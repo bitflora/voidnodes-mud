@@ -9,7 +9,7 @@ import socket
 from contextlib import redirect_stdout
 from getpass import getpass
 
-from engine import display, parser, recruit, save, social
+from engine import display, parser, save
 from main import Game, _parse_repeat_prefix
 
 ADDRESS = ("127.0.0.1", 49634)
@@ -36,35 +36,14 @@ class LiveGame(Game):
 
     def _dehydrate(self):
         super()._dehydrate()
-        # Save the choice itself, without storing transcripts or duplicating NPCs.
-        self.state.pop("live_choice", None)
-        if self.in_recruit:
-            board = self.recruit_state.copy()
-            del board["npc_data"]
-            for key in ("visited", "eliminated"):
-                board[key] = sorted(board[key])
-            self.state["live_choice"] = {"board": board}
-        elif self.in_social_encounter:
-            self.state["live_choice"] = {"talk": self.social_encounter_state}
-        elif getattr(self, "_overflow_confirmed", None):
+        if "live_choice" not in self.state and getattr(self, "_overflow_confirmed", None):
             self.state["live_choice"] = {"pack": self._overflow_confirmed}
 
     def _hydrate(self):
+        pack = self.state.get("live_choice", {}).get("pack")
         super()._hydrate()
-        choice = self.state.pop("live_choice", {})
-        if "board" in choice:
-            board = choice["board"]
-            board["pos"] = tuple(board["pos"])
-            for key in ("visited", "eliminated"):
-                board[key] = set(map(tuple, board[key]))
-            board["npc_data"] = self.npcs_db[board["npc_id"]]
-            self.in_recruit = True
-            self.recruit_state = board
-        elif "talk" in choice:
-            self.in_social_encounter = True
-            self.social_encounter_state = choice["talk"]
-        elif "pack" in choice:
-            self._overflow_confirmed = choice["pack"]
+        if pack:
+            self._overflow_confirmed = pack
 
     def focus(self, role):
         old = self.state["current_phase"]
@@ -128,15 +107,8 @@ class Session:
                 # Presenting a compel sets flags. Keep the live turn untouched.
                 view = copy.deepcopy(game)
                 view._present_compel(view.compel_data, view.compel_data.get("_environmental", False))
-            elif game.in_recruit:
-                board = game.recruit_state
-                recruit.display_board(board, board["npc_name"])
-            elif game.in_social_encounter:
-                talk = game.social_encounter_state
-                if talk["type"] == "challenge":
-                    social.display_challenge_step(talk["encounter_def"], talk["current_step"])
-                else:
-                    social.display_contest_round(talk, char=game.current_character())
+            elif game.in_recruit or game.in_social_encounter:
+                game._show_talk()
             elif game.in_combat:
                 print("You are in a fight.")
             item = getattr(game, "_overflow_confirmed", None)

@@ -72,7 +72,9 @@ Each player gets a number. The prompt shows whose turn it is.
   It is still your turn. You can all play the same role.
 - `PLAYERS` shows the turn, role and place. Finish a fight or a choice first
   if you want to pass.
-- `QUIT` saves the turn. Pick that world next time. If fewer people come
+- In a talk, use `SAVE AND QUIT` to stop and keep your place. This works
+  when you play alone too. On the recruit board, `QUIT` ends the talk.
+- At the main prompt, `QUIT` saves the turn. Pick that world next time. If fewer people come
   back, set the new count. Use `PLAYERS 1` to play alone.
 
 ## Play live on one computer
