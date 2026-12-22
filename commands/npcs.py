@@ -137,6 +137,11 @@ class NpcsMixin:
         enc_type = state["type"]
         cmd = raw.lower().strip()
 
+        words = cmd.split()
+        if cmd == "aspects" or words[:1] == ["invoke"]:
+            self._general_invoke(words[1:])
+            return
+
         # Allow info commands during encounters
         if cmd in ("stat", "stats", "status"):
             self.cmd_stat([])
@@ -177,17 +182,6 @@ class NpcsMixin:
             else:
                 print()
                 social.display_challenge_step(enc, state["current_step"])
-
-        elif cmd.startswith("invoke"):
-            # Let the player use INVOKE — it sets pending_invoke_bonus
-            # Then they still need to ATTEMPT
-            rest = cmd[6:].strip()
-            if rest:
-                self._general_invoke(rest.split())
-            else:
-                char = self.current_character()
-                all_aspects = aspects.collect_invokable_aspects(self, context="social")
-                self._display_invoke_menu(char, all_aspects, "social")
 
         elif cmd in ("concede", "walk", "leave"):
             step_done, enc_done, messages = social.resolve_challenge_step(self, state, "concede")
@@ -243,17 +237,6 @@ class NpcsMixin:
         # Concede
         if cmd in ("concede", "walk", "leave"):
             self._resolve_contest(state, conceded=True)
-            return
-
-        # Invoke
-        if cmd.startswith("invoke"):
-            rest = cmd[6:].strip()
-            if rest:
-                self._general_invoke(rest.split())
-            else:
-                char = self.current_character()
-                all_aspects = aspects.collect_invokable_aspects(self, context="social")
-                self._display_invoke_menu(char, all_aspects, "social")
             return
 
         # Parse tactic choice (1/2/3 or name)
@@ -535,7 +518,7 @@ class NpcsMixin:
         if cmd.startswith("invoke "):
             self._recruit_invoke(cmd[7:].strip(), state, npc_name)
             return
-        if cmd == "invoke":
+        if cmd in ("invoke", "aspects"):
             char = self.current_character()
             all_aspects = aspects.collect_invokable_aspects(self, context="recruit")
             self._display_invoke_menu(char, all_aspects, "recruit")

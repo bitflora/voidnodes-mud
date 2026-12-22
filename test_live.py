@@ -295,6 +295,39 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
                 server.close()
                 await server.wait_closed()
 
+    def test_talk_uses_the_listed_aspect_once_across_restart(self):
+        encounters = save.load_data_file("encounters.json")
+        for key, move, roll in (("tool_dispute", "attempt", "Empathy+2"),
+                                ("skeptic_debate", "1", "Rapport+1")):
+            with self.subTest(key=key):
+                session = self.world()
+                game = session.game
+                with redirect_stdout(io.StringIO()):
+                    game._start_encounter(key, encounters[key], "dax", game.npcs_db["dax"])
+
+                def play(line):
+                    return session.turn("3", line, session.view("3"))
+
+                points = game.explorer.fate_points
+                self.assertIn("Trust Issues", play("invoke"))
+                play("invoketrust issues")
+                play("invoke nonexistent")
+                self.assertEqual(session.game.explorer.fate_points, points)
+                self.assertIn("Trust Issues", play("invoke trust issues"))
+                self.assertEqual(session.game.explorer.fate_points, points - 1)
+                session = self.world(resume=True)
+                self.assertIn("Player 3", session.turn("1", "rest", session.view("1")))
+                self.assertIn("Trust Issues", play("aspects"))
+                self.assertIn("Trust Issues", play("invoke leader"))
+                self.assertIn(roll, play(move))
+                self.assertEqual(session.game.pending_invoke_bonus, 0)
+                self.assertEqual(session.game.explorer.fate_points, points - 1)
+                for _ in range(5):
+                    if not session.game.in_social_encounter:
+                        break
+                    play("concede")
+                self.assertNotIn("live_owner", session.game.state)
+
     def test_mid_talk_save_and_return(self):
         s = self.world()
         s.game.state["explorer_location"] = "skerry_landing"
@@ -302,6 +335,7 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
         npc = s.game.current_room().npcs[0]
         s.turn("3", "recruit " + npc, s.view("3"))
         self.assertTrue(s.game.in_recruit)
+        self.assertIn("PUSH|COUNTER|RESTORE", s.turn("3", "aspects", s.view("3")))
         old = s.game.recruit_state
         s = self.world(True)
         self.assertEqual(s.game.recruit_state["visited"], old["visited"])
@@ -321,6 +355,7 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
         s.turn("2", "switch steward", s.view("2"))
         s = self.world(True)
         self.assertTrue(s.game.in_combat)
+        self.assertIn("ATTACK|DEFEND|SETUP", s.turn("2", "aspects", s.view("2")))
         self.assertTrue(any(s.game.explorer.stress))
         self.assertEqual(s.role("2"), "explorer")
         self.assertIn("Player 2", s.turn("1", "switch steward", s.view("1")))
