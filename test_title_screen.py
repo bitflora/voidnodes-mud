@@ -75,5 +75,37 @@ class TitleScreenEncodingTests(unittest.TestCase):
         self.assertIn("╔", text)
 
 
+class PhaseBannerEncodingTests(unittest.TestCase):
+    """The role-switch banner draws the same box border, so it must survive cp1252.
+
+    A role switch prints phase_banner on every turn change. Without ensuring a
+    UTF-8 console it raises UnicodeEncodeError on a default Windows console — the
+    same defect the title-screen fix (#41) removed from startup, but reachable
+    when the game is started or driven without the title path (including the test
+    suite). phase_banner now calls ensure_utf8_console() itself.
+    """
+
+    def test_phase_banner_border_cannot_encode_on_cp1252(self):
+        # Documents the root cause: a cp1252 console rejects the banner border.
+        stream = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+        with self.assertRaises(UnicodeEncodeError):
+            stream.write("╔═══╗\n")
+            stream.flush()
+
+    def test_phase_banner_prints_on_cp1252(self):
+        for phase, label in (("explorer", "EXPLORER PHASE"), ("steward", "STEWARD PHASE")):
+            buf = io.BytesIO()
+            stream = io.TextIOWrapper(buf, encoding="cp1252")
+            real_out, real_err = sys.stdout, sys.stderr
+            sys.stdout, sys.stderr = stream, io.StringIO()
+            self.addCleanup(setattr, sys, "stdout", real_out)
+            self.addCleanup(setattr, sys, "stderr", real_err)
+            with self.subTest(phase=phase):
+                display.phase_banner(phase, 1, "Sevarik", "Miria")  # must not raise
+                stream.flush()
+            # Printed as UTF-8 through the reconfigured stream, so it decodes clean.
+            self.assertIn(label, buf.getvalue().decode("utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

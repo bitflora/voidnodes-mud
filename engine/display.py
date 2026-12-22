@@ -541,7 +541,16 @@ def title_screen():
 
 
 def phase_banner(phase, day, explorer_name="Sevarik", steward_name="Miria"):
-    """Display phase transition banner."""
+    """Display phase transition banner.
+
+    Ensures the console is UTF-8 first. The banner draws a box-drawing border,
+    which a default Windows console (for example cp1252) cannot encode, so a role
+    switch would raise UnicodeEncodeError mid-game. This mirrors the title-screen
+    fix (ensure_utf8_console, issue #41): that one runs at startup, but a game
+    started or driven without the title path never reconfigures the console, so
+    the banner must guard itself. Guarded and idempotent.
+    """
+    ensure_utf8_console()
     if phase == "prologue":
         print(f"""
 {BOLD}{GREEN}
