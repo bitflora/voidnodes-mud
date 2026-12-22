@@ -185,6 +185,55 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.world(True).game.state["day"], 1)
         await self.leave(1)
 
+    async def test_failed_talk_move_can_be_retried_after_the_seat_drops(self):
+        for size in (2, 3, 4):
+            with self.subTest(size=size):
+                server = await self.start(self.world())
+                for seat in range(1, size + 1):
+                    await self.connect(seat)
+                for move in ("east", "south", "seek dead ship"):
+                    await self.send(size, move)
+                npc = self.session.game.current_room().npcs[0]
+                await self.send(size, "recruit " + npc)
+                board = self.session.game.recruit_state
+                pos, visited = board["pos"], set(board["visited"])
+                step = recruit.get_available_directions(board)[0]
+                with patch("os.replace", side_effect=OSError("full")):
+                    self.assertIn("did not count", await self.send(size, step))
+                    self.assertIn(f"Player {size}", await self.send(1, "rest"))
+                    await self.leave(size)
+                self.assertIn(f"Seat {size} is free", await self.send(1, "rest"))
+                for state in (self.session.game, self.world(resume=True).game):
+                    self.assertEqual(state.recruit_state["pos"], pos)
+                    self.assertEqual(state.recruit_state["visited"], visited)
+                self.assertIn("Recruiting", await self.connect(size))
+                await self.send(size, step)
+                self.assertNotEqual(self.session.game.recruit_state["pos"], pos)
+                self.assertEqual(self.world(resume=True).game.recruit_state["pos"],
+                                 self.session.game.recruit_state["pos"])
+                for seat in range(1, size + 1):
+                    await self.leave(seat)
+                server.close()
+                await server.wait_closed()
+
+    async def test_failed_take_leaves_the_item_for_one_friend(self):
+        session = self.world()
+        session.game.state["explorer_location"] = "ws_shore"
+        await self.start(session)
+        for seat in (1, 2, 3):
+            await self.connect(seat)
+        await self.send(1, "north")
+        for seat in (2, 3):
+            await self.send(seat, "look")
+        with patch("os.replace", side_effect=OSError("full")):
+            self.assertIn("did not count", await self.send(1, "take feather"))
+        self.assertNotIn("wax_feather", self.session.game.explorer.inventory)
+        await asyncio.gather(*(self.send(seat, "take feather") for seat in (2, 3)))
+        for game in (self.session.game, self.world(resume=True).game):
+            self.assertEqual(game.explorer.inventory.count("wax_feather"), 1)
+        for seat in (1, 2, 3):
+            await self.leave(seat)
+
     async def test_waiting_player_can_look_and_rejoin_an_open_seat(self):
         await self.start(self.world())
         await self.connect(1)

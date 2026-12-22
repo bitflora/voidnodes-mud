@@ -95,6 +95,7 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
         self.pending_invoke_bonus = 0  # floating +2 from invoke, consumed by next roll
         self.pending_invoke_aspect = None
         self.pending_invoke_affinity = []
+        self._quit_failed = False  # the last try to leave could not save
 
     @property
     def seed_name(self):
@@ -320,6 +321,22 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
         if not silent:
             display.success(f"Game saved.")
 
+    def try_save(self, silent=False, last_try=False):
+        """Save, or say why not and keep the game open. Return True if saved.
+
+        Live play calls save_game itself, so the host can drop a failed move.
+        """
+        try:
+            self.save_game(silent=silent)
+        except OSError:
+            if last_try:
+                display.error("Save failed. Play since your last save is lost.")
+            else:
+                display.error("Save failed. Your disk may be full.")
+                display.info("You can still play. Type SAVE to try again.")
+            return False
+        return True
+
     def run(self):
         """Main game loop."""
         self.running = True
@@ -409,6 +426,7 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
                     seat = self.state["shared_turns"]["active"]
                     print(f"Player {seat} · {phase} ", end="")
                 raw = input(display.prompt(phase))
+                self._quit_failed = False
 
                 # Naming the world seed — capture raw input instead of parsing
                 if self.state.get("awaiting_world_seed_name"):
@@ -519,14 +537,11 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
 
             except EOFError:
                 print()
-                self.save_game()
-                display.seed_speak(f"Placing you in stasis, {self.current_character().name}. I'll watch over you.")
-                break
+                # No more lines can come, so the game must end here.
+                self.cmd_quit([], last_try=True)
             except KeyboardInterrupt:
                 print()
-                self.save_game()
-                display.seed_speak(f"Placing you in stasis, {self.current_character().name}. I'll watch over you.")
-                break
+                self.cmd_quit([], last_try=self._quit_failed)
 
     def handle_command(self, cmd, args):
         """Route a parsed command to its handler."""
@@ -797,7 +812,7 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
             display.seed_speak("strength. But that costs a fate point. Use them wisely.")
 
     def cmd_save(self, args):
-        self.save_game()
+        self.try_save()
 
     def cmd_done(self, args):
         phase = self.state["current_phase"]
@@ -939,7 +954,10 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
         from_role = self.state["current_phase"]
         self._log_event("character_switched", comic_weight=1,
                         from_role=from_role, to_role=target_role)
-        self.save_game(silent=True)
+        try:
+            self.save_game(silent=True)
+        except OSError:
+            pass  # the save after the switch tells the player
 
         explorer_home = self.rooms[self.state["explorer_location"]].zone == "skerry"
         if target_role == "steward":
@@ -1013,12 +1031,16 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
                                    consequence_meta=self.state.get("consequence_meta", {}))
             display.display_seed(self.seed.to_dict(), name=self.seed_name)
 
-        self.save_game(silent=True)
+        self.try_save(silent=True)
         print()
 
-    def cmd_quit(self, args):
-        self.save_game()
-        display.seed_speak(f"Placing you in stasis, {self.current_character().name}. I'll watch over you.")
+    def cmd_quit(self, args, last_try=False):
+        if self.try_save(last_try=last_try):
+            display.seed_speak(f"Placing you in stasis, {self.current_character().name}. I'll watch over you.")
+        elif not last_try:
+            self._quit_failed = True
+            display.info("To leave with no save, press Ctrl-C.")
+            return
         self.running = False
 
 
