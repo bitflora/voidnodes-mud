@@ -4,7 +4,6 @@
 A text-based adventure set in the space between worlds.
 """
 
-import sys
 import json
 import random
 
@@ -62,6 +61,7 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
     """Main game controller."""
 
     def __init__(self):
+        self._slot_name = None
         self.state = None
         self.explorer = None
         self.steward = None
@@ -142,8 +142,14 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
 
         if saves:
             display.header("Save Files")
+            names = [str(meta.get("seed_name", "")).casefold() for _, meta in saves]
             for i, (name, meta) in enumerate(saves):
                 seed = meta.get("seed_name", "Tuft")
+                if names.count(str(seed).casefold()) > 1:
+                    seed = f"{seed} [{name}]"
+                if meta["day"] == "?":
+                    print(f"  {i + 1}. {seed} — Can't read this save.")
+                    continue
                 print(f"  {i + 1}. {seed} — Day {meta['day']}, {meta['phase']} phase")
             print(f"  {len(saves) + 1}. New Game")
             print()
@@ -158,8 +164,9 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
                     return
 
                 if choice in slots:
-                    self.load(slots[choice])
-                    break
+                    if self._open_slot(slots[choice]):
+                        break
+                    continue
                 if choice == str(last):
                     self.new_game()
                     break
@@ -170,8 +177,9 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
                 matches = [slot for slot, meta in saves
                            if name and str(meta.get("seed_name", "")).casefold() in (raw, name)]
                 if len(matches) == 1:
-                    self.load(matches[0])
-                    break
+                    if self._open_slot(matches[0]):
+                        break
+                    continue
                 if matches:
                     print("More than one world fits that name.")
                 print(f"Pick a number from 1 to {last}.")
@@ -183,6 +191,7 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
 
     def new_game(self):
         """Initialize a new game from data files."""
+        self._slot_name = None
         self._resuming = False
         self.state = save.new_game_state()
         self._hydrate()
@@ -190,16 +199,39 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
         # Tutorial prologue — atmospheric intro with world seed as guide
         tutorial.show_prologue_intro()
 
+    def _open_slot(self, slot_name):
+        # A partial load must not leave a fight or talk in the next world.
+        candidate = type(self)()
+        try:
+            candidate.load(slot_name)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError):
+            display.error("I can't open that save. Pick another world.")
+            return False
+        self.__dict__.update(candidate.__dict__)
+        return True
+
     def load(self, slot_name):
         """Load a saved game."""
         self._resuming = True
         self.state = save.load_game(slot_name)
         if not self.state:
-            display.error(f"Could not load save '{slot_name}'.")
-            sys.exit(1)
+            raise FileNotFoundError(slot_name)
+        self._slot_name = slot_name
         self._hydrate()
-        display.success(f"\nLoaded save: {slot_name}")
         phase = self.state["current_phase"]
+        if phase not in ("prologue", "explorer", "steward"):
+            raise ValueError("Unknown phase")
+        if "shared_turns" in self.state:
+            turns = self.state["shared_turns"]
+            count, active = turns["count"], turns["active"]
+            if (type(count) is not int or type(active) is not int
+                    or not 2 <= count <= 4 or not 1 <= active <= count):
+                raise ValueError("Invalid turn")
+        if type(self.state["day"]) is not int:
+            raise ValueError("Invalid day")
+        if self.state[phase + "_location"] not in self.rooms:
+            raise ValueError("Missing room")
+        display.success(f"\nLoaded save: {slot_name}")
         if phase == "prologue":
             display.narrate("The thread stirs.\n")
         else:
@@ -316,7 +348,7 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
     def save_game(self, silent=False):
         """Save current game state."""
         self._dehydrate()
-        path = save.save_game(self.state)
+        save.save_game(self.state, slot_name=self._slot_name)
         if not silent:
             display.success(f"Game saved.")
 

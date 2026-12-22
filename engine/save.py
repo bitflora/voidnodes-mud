@@ -15,41 +15,27 @@ def ensure_save_dir():
     SAVE_DIR.mkdir(exist_ok=True)
 
 
-def _migrate_save_filenames():
-    """Auto-fix any save files whose filename doesn't match their world_seed_name."""
-    ensure_save_dir()
-    for f in list(SAVE_DIR.glob("*.json")):
-        try:
-            with open(f) as fh:
-                data = json.load(fh)
-            seed_name = data.get("world_seed_name")
-            if not seed_name:
-                continue
-            correct_slug = _slot_name_for(seed_name)
-            if f.stem != correct_slug:
-                new_path = SAVE_DIR / f"{correct_slug}.json"
-                if not new_path.exists():
-                    f.rename(new_path)
-        except (json.JSONDecodeError, KeyError):
-            pass
-
-
 def list_saves():
-    """List available save files. Returns list of (filename, metadata) tuples."""
-    _migrate_save_filenames()
+    """Keep slot identity independent of the world name, even for copies."""
+    ensure_save_dir()
     saves = []
-    for f in sorted(SAVE_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+    for path in SAVE_DIR.glob("*.json"):
+        modified = 0
         try:
-            with open(f) as fh:
+            modified = path.stat().st_mtime_ns
+            with path.open(encoding="utf-8") as fh:
                 data = json.load(fh)
-            saves.append((f.stem, {
+            if not isinstance(data, dict) or "current_phase" not in data:
+                raise ValueError("Missing world")
+            meta = {
                 "day": data.get("day", 1),
-                "phase": data.get("current_phase", "explorer"),
+                "phase": data["current_phase"],
                 "seed_name": data.get("world_seed_name", "Tuft"),
-            }))
-        except (json.JSONDecodeError, KeyError):
-            saves.append((f.stem, {"day": "?", "phase": "?"}))
-    return saves
+            }
+        except (OSError, ValueError, RecursionError):
+            meta = {"day": "?", "phase": "can't read", "seed_name": path.stem}
+        saves.append((modified, path.stem, meta))
+    return [(slot, meta) for _, slot, meta in sorted(saves, reverse=True)]
 
 
 def _slot_name_for(seed_name):
@@ -61,14 +47,18 @@ def seed_name_taken(name):
     """Check if a save file already exists for this world seed name."""
     ensure_save_dir()
     filepath = SAVE_DIR / f"{_slot_name_for(name)}.json"
-    return filepath.exists()
+    if filepath.exists():
+        return True
+    # A renamed backup may still have this name inside the world.
+    return any(str(meta["seed_name"]).casefold() == name.casefold()
+               for _, meta in list_saves())
 
 
-def save_game(state):
-    """Save game state to a JSON file named after the world seed."""
+def save_game(state, *, slot_name=None):
+    """New worlds use the seed name. Loaded worlds keep the selected slot."""
     ensure_save_dir()
     seed_name = state.get("world_seed_name", "Tuft")
-    slot = _slot_name_for(seed_name)
+    slot = slot_name or _slot_name_for(seed_name)
     filepath = SAVE_DIR / f"{slot}.json"
     # A failed write must leave the last playable save intact.
     temp = tempfile.NamedTemporaryFile(dir=SAVE_DIR, mode="w", delete=False)
@@ -86,8 +76,10 @@ def load_game(slot_name):
     filepath = SAVE_DIR / f"{slot_name}.json"
     if not filepath.exists():
         return None
-    with open(filepath) as f:
+    with open(filepath, encoding="utf-8") as f:
         state = json.load(f)
+    if not isinstance(state, dict):
+        raise ValueError("Missing world")
     _migrate_state(state)
     return state
 
