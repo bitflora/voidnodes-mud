@@ -218,28 +218,12 @@ class CombatMixin:
     def _general_invoke(self, args):
         """Invoke an aspect outside combat/recruitment. Hold one boost for the next roll."""
         char = self.current_character()
-        all_aspects = aspects.collect_invokable_aspects(self, context="combat")
+        # A talk offers the speaker's traits. Free play includes followers.
+        context = "social" if self.in_social_encounter else "combat"
+        all_aspects = aspects.collect_invokable_aspects(self, context=context)
 
         if not args:
-            # Show available aspects with used ones dimmed
-            print(f"\n{display.BOLD}{display.BRIGHT_CYAN}═══ Invoke an Aspect ═══{display.RESET}  (1 FP — you have {char.fate_points})")
-            print()
-            available = [(a, s, aff) for a, s, aff in all_aspects if a not in self.scene_invoked_aspects]
-            used = [(a, s, aff) for a, s, aff in all_aspects if a in self.scene_invoked_aspects]
-            if available:
-                print("  Available:")
-                for a, source, aff in available:
-                    aff_hint = f" {display.DIM}{', '.join(aff)}{display.RESET}" if aff else ""
-                    print(f"    {display.aspect_text(a)}{aff_hint} {display.DIM}({source}){display.RESET}")
-            else:
-                print(f"  {display.DIM}No aspects remaining to invoke.{display.RESET}")
-            if used:
-                print()
-                print("  Already invoked:")
-                for a, source, aff in used:
-                    print(f"    {display.DIM}\u2717 {a} ({source}){display.RESET}")
-            print()
-            self._show_roll_boost()
+            self._display_invoke_menu(char, all_aspects, "roll")
             return
 
         if self.pending_invoke_bonus:

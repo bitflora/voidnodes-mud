@@ -32,6 +32,26 @@ class SharedTurnTests(unittest.TestCase):
                 game.run()
         return game, out.getvalue()
 
+    def test_aspects_shows_the_same_skills_and_cost_as_invoke(self):
+        for role, aspect in (("explorer", "leader"), ("steward", "healer")):
+            with self.subTest(role=role):
+                setup = ["skip"] if role == "explorer" else ["skip", "switch steward"]
+                game, _ = self.terminal(*setup)
+                points = game.current_character().fate_points
+                with redirect_stdout(io.StringIO()) as menu:
+                    game.handle_command("aspects", [])
+                with redirect_stdout(io.StringIO()) as invoke:
+                    game.handle_command("invoke", [])
+                self.assertEqual(menu.getvalue(), invoke.getvalue())
+                self.assertIn("Other skills get +1", menu.getvalue())
+                self.assertEqual(game.current_character().fate_points, points)
+                with redirect_stdout(io.StringIO()):
+                    game.handle_command("invoke", [aspect])
+                with redirect_stdout(io.StringIO()) as pending:
+                    game.handle_command("aspects", [])
+                self.assertIn("boost from", pending.getvalue())
+                self.assertEqual(game.current_character().fate_points, points - 1)
+
     def test_solo_boost_without_a_skill_list(self):
         game, log = self.terminal("skip", "invoke", "invoke trash", "invoke",
                                   "scavenge", "scavenge")
