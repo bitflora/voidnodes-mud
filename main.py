@@ -8,7 +8,7 @@ import sys
 import json
 import random
 
-from engine import parser, display, save, dice, tutorial, map_renderer, recruit, aspects, farming, subtasks
+from engine import parser, display, save, dice, tutorial, map_renderer, recruit, aspects, farming, subtasks, social
 from models.character import Character, BODY_SLOTS
 from models.room import Room
 from models.world_seed import WorldSeed
@@ -253,6 +253,30 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
         for room_data in self.state.get("skerry", {}).get("rooms", []):
             self.rooms[room_data["id"]] = Room(room_data)
 
+        choice = self.state.pop("live_choice", {})
+        if "board" in choice:
+            board = choice["board"]
+            board["pos"] = tuple(board["pos"])
+            for key in ("visited", "eliminated"):
+                board[key] = set(map(tuple, board[key]))
+            board["npc_data"] = self.npcs_db[board["npc_id"]]
+            self.in_recruit = True
+            self.recruit_state = board
+        elif "talk" in choice:
+            self.in_social_encounter = True
+            self.social_encounter_state = choice["talk"]
+
+    def _show_talk(self):
+        if self.in_recruit:
+            board = self.recruit_state
+            recruit.display_board(board, board["npc_name"])
+        elif self.in_social_encounter:
+            talk = self.social_encounter_state
+            if talk["type"] == "challenge":
+                social.display_challenge_step(talk["encounter_def"], talk["current_step"])
+            else:
+                social.display_contest_round(talk, char=self.current_character())
+
     def _dehydrate(self):
         """Write live objects back to state dict for saving."""
         self.state["turn"] = {key: getattr(self, key) for key in self.TURN_FIELDS}
@@ -277,6 +301,17 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
             if room_data["id"] in self.rooms:
                 skerry_rooms.append(self.rooms[room_data["id"]].to_dict())
         self.state["skerry"]["rooms"] = skerry_rooms
+
+        # Save the choice itself, without storing transcripts or duplicating NPCs.
+        self.state.pop("live_choice", None)
+        if self.in_recruit:
+            board = self.recruit_state.copy()
+            del board["npc_data"]
+            for key in ("visited", "eliminated"):
+                board[key] = sorted(board[key])
+            self.state["live_choice"] = {"board": board}
+        elif self.in_social_encounter:
+            self.state["live_choice"] = {"talk": self.social_encounter_state}
 
     def save_game(self, silent=False):
         """Save current game state."""
@@ -361,6 +396,7 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
             self._show_turn()
         elif self.pending_invoke_bonus:
             self._show_roll_boost()
+        self._show_talk()
         if self.in_combat:
             display.warning("You are still in a fight. Try ATTACK or RETREAT.")
         if self.in_compel and self.compel_data:
@@ -414,6 +450,23 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
                 if self.in_compel:
                     self._handle_compel_input(raw.strip())
                     continue
+
+                # QUIT alone ends the recruit puzzle. Keep that choice distinct.
+                if self.in_recruit or self.in_social_encounter:
+                    action = " ".join(raw.lower().split())
+                    if action in ("help", "?"):
+                        if self.in_recruit:
+                            recruit.display_help_text()
+                        else:
+                            self._show_talk()
+                        display.info("SAVE AND QUIT keeps your place in this talk.")
+                        continue
+                    if action == "save":
+                        self.cmd_save([])
+                        continue
+                    if action == "save and quit" or (action == "quit" and not self.in_recruit):
+                        self.cmd_quit([])
+                        continue
 
                 # Recruit minigame — intercept raw input before parser
                 if self.in_recruit:
