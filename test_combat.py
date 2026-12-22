@@ -27,6 +27,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from main import Game
+from models.character import Character
 from engine import parser, save
 
 
@@ -266,6 +267,62 @@ class InvokeTests(CombatTestBase):
             handle(g, "invoke Each One Fragile Alone")          # spends the aspect
             out = handle(g, "invoke Each One Fragile Alone")    # refused the second time
         self.assertIn("already invoked", out)
+
+
+class DamageOverflowTests(unittest.TestCase):
+    """A single hit bigger than every stress box spends the largest free box.
+
+    Regression for issue #79. On the default 3-box track (box 0 = 1, box 1 = 2,
+    box 2 = 3), a 4-shift hit fits no box, so FATE Core spends the largest box (3)
+    and passes the 1-shift remainder to a consequence — a mild wound. An earlier
+    version of ``take_stress`` spent the *smallest* box, wasting two boxes of
+    capacity and forcing a harsher (moderate) consequence. The character is built
+    directly, as the issue reproduces, so the expected values come from the FATE
+    rules rather than the old arithmetic.
+    """
+
+    def character(self):
+        return Character({
+            "name": "Tuft",
+            "aspects": {"high_concept": "Freediver", "trouble": "Too Curious", "other": []},
+            "skills": {},
+            "stress": [False, False, False],
+            "consequences": {"mild": [], "moderate": [], "severe": []},
+            "fate_points": 0,
+            "refresh": 0,
+            "inventory": [],
+            "worn": {},
+        })
+
+    def test_a_hit_over_every_box_spends_the_largest_box(self):
+        c = self.character()
+        remaining = c.take_stress(4)
+        self.assertEqual(remaining, 1)                   # 4 - 3, the biggest box
+        self.assertEqual(c.stress, [False, False, True])  # only box 2 checked
+
+    def test_a_hit_over_every_box_takes_the_mildest_consequence(self):
+        c = self.character()
+        taken_out, severity = c.apply_damage(4)
+        self.assertFalse(taken_out)
+        self.assertEqual(severity, "mild")               # 1 shift past box 3 → mild
+        self.assertEqual(c.stress, [False, False, True])
+        self.assertEqual(len(c.consequences["mild"]), 1)
+        self.assertEqual(len(c.consequences["moderate"]), 0)
+
+    def test_overflow_still_takes_the_largest_free_box_when_some_are_spent(self):
+        c = self.character()
+        c.stress[0] = True                               # box 0 already used
+        remaining = c.take_stress(4)
+        self.assertEqual(remaining, 1)
+        self.assertEqual(c.stress, [True, False, True])  # spends box 2, not box 1
+
+    def test_a_hit_past_every_box_and_a_severe_consequence_takes_out(self):
+        c = self.character()
+        # 3 (largest box) + 6 (severe) = 9 absorbed, still 1 short → taken out
+        taken_out, severity = c.apply_damage(10)
+        self.assertTrue(taken_out)
+        self.assertEqual(severity, "severe")
+        self.assertEqual(c.stress, [False, False, True])
 
 
 if __name__ == "__main__":

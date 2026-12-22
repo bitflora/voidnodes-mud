@@ -55,15 +55,15 @@ class Character:
                 self.stress[i] = True
                 return 0
 
-        # No single box can absorb it — check if we can use one + consequence
-        # Actually in FATE, you use ONE stress box + consequences, not multiple boxes
-        # Try each box and see if consequence can cover the rest
+        # No single box can absorb it — spend ONE box + a consequence (FATE rules).
+        # Take the largest free box so the remainder handed to the consequence is as
+        # small as possible, and keep the cheaper boxes open for later, smaller hits.
         best_option = None
         for i in range(len(self.stress)):
             box_value = i + 1
             if not self.stress[i]:
                 remaining = shifts - box_value
-                if remaining >= 0 and (best_option is None or box_value < best_option[1]):
+                if remaining >= 0 and (best_option is None or box_value > best_option[1]):
                     best_option = (i, box_value, remaining)
 
         if best_option:
