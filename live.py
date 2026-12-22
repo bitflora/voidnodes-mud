@@ -45,6 +45,39 @@ class LiveGame(Game):
         if pack:
             self._overflow_confirmed = pack
 
+        if self.state["current_phase"] != "prologue":
+            self._check_live_turn()
+
+    def _check_live_turn(self):
+        # Both roles can get a prompt, even if one was away at the last save.
+        roles = self.state.get("live_roles", {})
+        if not isinstance(roles, dict) or any(
+                seat not in SEATS or role not in ("explorer", "steward")
+                for seat, role in roles.items()):
+            raise ValueError("Invalid live seat")
+        for role in ("explorer", "steward"):
+            if self.state[role + "_location"] not in self.rooms:
+                raise ValueError("Missing live room")
+
+        owner = self.state.get("live_owner")
+        if owner is not None:
+            if not self.holds_turn() or roles.get(owner) != self.state["current_phase"]:
+                raise ValueError("Invalid turn owner")
+        elif self.holds_turn():
+            # Older openings could pass a paid steward roll into day one
+            # before there were any seats. Reserve it for the first seat.
+            if ("live_roles" not in self.state and self.state["day"] == 1
+                    and self.pending_invoke_bonus and not self.unresolved()
+                    and not self.in_combat and not self.in_compel):
+                self.focus("steward")
+                self.state["live_roles"] = {"1": "steward"}
+                self.state["live_owner"] = "1"
+            else:
+                raise ValueError("Missing turn owner")
+
+    def holds_turn(self):
+        return bool(self.unresolved() or self.in_combat or self.in_compel or self.pending_invoke_bonus)
+
     def focus(self, role):
         old = self.state["current_phase"]
         if old != role:
@@ -166,7 +199,7 @@ class Session:
                 game._show_pending_steward_reports()
         state = game.state
         state.setdefault("live_roles", {})[seat] = state["current_phase"]
-        if game.unresolved() or game.in_combat or game.in_compel or game.pending_invoke_bonus:
+        if game.holds_turn():
             state["live_owner"] = seat
         else:
             state.pop("live_owner", None)

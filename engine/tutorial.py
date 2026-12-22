@@ -66,12 +66,6 @@ def after_command(cmd, args, game):
         display.seed_speak("I don't have a name. Not one anyone's given me.")
         display.seed_speak("What would you call me?")
         game.state["awaiting_world_seed_name"] = True
-    elif step == "handoff" and cmd == "switch":
-        words = [w for w in args if w not in ("focus", "to")]
-        if " ".join(words).lower() in ("explorer", game.explorer_name.lower()):
-            state["tutorial_step"] = "complete"
-            state["tutorial_complete"] = True
-            game._transition_to_day1()
     elif step not in ("awakening", "naming", "handoff") and cmd == "go":
         room = game.current_room()
         if room and "sevarik" in room.npcs:

@@ -752,6 +752,9 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
         if self.state["current_phase"] != "prologue":
             display.error("Nothing to skip.")
             return
+        if self.pending_invoke_bonus:
+            display.error("Use your boost on a roll before you skip.")
+            return
         tutorial.show_skip_message()
         self.state["tutorial_step"] = "complete"
         self.state["tutorial_complete"] = True
@@ -936,8 +939,14 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
             step = self.state.get("tutorial_step", "")
             if phase == "prologue":
                 if target_role == "explorer" and step == "handoff":
+                    if self.pending_invoke_bonus:
+                        display.error("Use your boost on a roll before you switch.")
+                        return
                     self._switch_focus_narration("explorer")
-                    return  # tutorial.after_command handles phase transition
+                    self.state["tutorial_step"] = "complete"
+                    self.state["tutorial_complete"] = True
+                    self._transition_to_day1()
+                    return
                 else:
                     display.seed_speak("Not yet. Get to know this place first.")
                     return
