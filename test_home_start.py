@@ -252,6 +252,48 @@ class HomeStartTests(unittest.TestCase):
         self.assertEqual(self.g.seed.motes, before)
         self.assertEqual(self.g.steward.inventory, pack)
 
+    def test_partial_beacon_name_never_picks_the_first_wreck(self):
+        self.g.seed.feed(150)
+        self.play("switch steward")
+        routes = [("frozen_wreck", "fw_entrance"), ("verdant_wreck", "vw_airlock"),
+                  ("debris_field", "df_entrance")]
+        for order in (routes, routes[::-1]):
+            with self.subTest(first=order[0]):
+                self.g.state["beacons"] = dict(order)
+                self.reload()
+                room, motes, day = self.g.current_room().id, self.g.seed.motes, self.g.state["day"]
+                msg = self.play("seek wreck")
+                self.assertEqual((self.g.current_room().id, self.g.seed.motes, self.g.state["day"]),
+                                 (room, motes, day))
+                self.assertIn("Frozen Wreck", msg)
+                self.assertIn("Verdant Wreck", msg)
+                self.assertNotIn("Debris Field", msg)
+                self.play("seek cold")
+                self.assertEqual(self.g.current_room().id, "fw_entrance")
+                self.assertEqual(self.g.seed.motes, motes - 1)
+                self.reload()
+                self.assertNotIn("SEEK HOME", self.play("seek verdant"))
+                self.play("seek home")
+                self.assertEqual(self.g.current_room().id, "skerry_landing")
+                self.play("seek verdant wreck")
+                self.assertEqual(self.g.current_room().id, "vw_airlock")
+                self.play("seek home")
+
+    def test_beacon_with_wrong_room_does_not_charge(self):
+        self.play("switch steward")
+        self.g.state["beacons"] = {"frozen_wreck": "vw_airlock"}
+        room, motes = self.g.current_room().id, self.g.seed.motes
+        self.assertIn("dark", self.play("seek frozen"))
+        self.assertEqual((self.g.current_room().id, self.g.seed.motes), (room, motes))
+
+    def test_trip_errors_do_not_give_orders(self):
+        log = self.play("seek", "east", "south")
+        self.g.seed.motes = 1
+        log += self.play("seek sun", "switch steward", "seek", "seek ice")
+        for order in ("Type SEEK", "FEED me", "PLACE BEACON"):
+            self.assertNotIn(order, log)
+        self.assertEqual(self.g.seed.motes, 1)
+
     def test_beacon_trip_shows_each_fare_only_when_paid(self):
         self.g.state["beacons"] = {"debris_field": "df_entrance"}
         self.play("switch steward")

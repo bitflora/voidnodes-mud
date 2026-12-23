@@ -225,7 +225,7 @@ class MovementMixin:
         if self.seed.motes < (3 if away else 2):
             if away:
                 display.seed_speak(f"Save a mote for {self.steward_name} to get home.")
-            display.seed_speak("I need one mote to live. FEED me a spare item first.")
+            display.seed_speak("I need my last mote to live.")
             return False
         self._pay_trip_fare()
         return True
@@ -244,11 +244,11 @@ class MovementMixin:
             if room and self._get_void_crossings(room):
                 self._show_landing_pad_destinations(room)
             else:
-                display.error("Go to the landing pad. Type SEEK to see the lights.")
+                display.error("No lights shine here.")
             return
 
         if self.in_combat:
-            display.error("You're in combat! RETREAT, CONCEDE, or finish the fight.")
+            display.error("You can't cross in a fight.")
             return
 
         room = self.current_room()
@@ -263,7 +263,7 @@ class MovementMixin:
         direction, target_room = self._match_zone_by_aspect(args, room)
         if not direction:
             # No match found
-            display.error("I can't find that spot. Try words from the list.")
+            display.error("I can't find that spot.")
             self._show_landing_pad_destinations(room)
             return
 
@@ -313,7 +313,7 @@ class MovementMixin:
             if room and room.zone == "skerry":
                 # At home — show beaconed zones
                 if not beacons:
-                    display.info(f"No beacons have been placed yet. {self.explorer_name} can PLACE BEACON in cleared zones.")
+                    display.info("No beacons shine yet.")
                     return
                 print(f"\n{display.BOLD}{display.BRIGHT_CYAN}═══ Beacon Destinations ═══{display.RESET}")
                 print()
@@ -323,11 +323,11 @@ class MovementMixin:
                     aspect_hint = f" — {display.aspect_text(zone_aspect)}" if zone_aspect else ""
                     print(f"  {display.BRIGHT_CYAN}{zone_name}{display.RESET}{aspect_hint}")
                 print()
-                display.info("  Type SEEK and a name. You need 1 mote each way. Keep 1 for the seed.")
+                display.info("A trip costs 1 mote each way. The seed needs 1 more.")
                 return
             elif room and room.zone != "skerry":
                 # In a beaconed zone — hint about going home
-                display.info("SEEK HOME to return to the skerry.")
+                display.info("The thread leads home.")
                 return
             else:
                 display.error("Seek what?")
@@ -349,7 +349,7 @@ class MovementMixin:
                 return
 
             if self.seed.motes <= 1:
-                display.seed_speak("I need one mote to live. FEED me a spare item first.")
+                display.seed_speak("I need my last mote to live.")
                 return
             self._pay_trip_fare()
 
@@ -365,38 +365,32 @@ class MovementMixin:
 
         # Match target to a beaconed zone by aspect
         if not beacons:
-            display.info(f"No beacons to seek. {self.explorer_name} needs to PLACE BEACON in cleared zones first.")
+            display.info("No beacons shine yet.")
             return
 
         # Must be on skerry to travel out
         if room and room.zone != "skerry":
-            display.error("You need to return home first. SEEK HOME.")
+            display.error("You are still out. The path leads home.")
             return
 
-        # Try to match by zone aspect keywords or zone name
-        best_match = None
-        for zone_id, entry_room_id in beacons.items():
-            zone_aspect = self._get_zone_aspect_for_zone(zone_id)
-            if zone_aspect and target_text in zone_aspect.lower():
-                best_match = (zone_id, entry_room_id)
-                break
-            # Also try zone name
-            zone_name = self._get_zone_display_name(zone_id)
-            if zone_name and target_text in zone_name.lower():
-                best_match = (zone_id, entry_room_id)
-                break
-
-        if not best_match:
-            display.error(f"No beaconed zone matches '{target_text}'.")
-            display.info("Your beacons:")
-            for zone_id in beacons:
-                zone_name = self._get_zone_display_name(zone_id)
-                print(f"  {zone_name}")
+        matches = [
+            (zone_id, entry_id)
+            for zone_id, entry_id in beacons.items()
+            if target_text in (self._get_zone_aspect_for_zone(zone_id) or "").lower()
+            or target_text in (self._get_zone_display_name(zone_id) or "").lower()
+        ]
+        if not matches:
+            display.error("No beacon fits those words.")
+            return
+        if len(matches) > 1:
+            display.error("Those words fit more than one light.")
+            for zone_id, _ in matches:
+                print(f"  {self._get_zone_display_name(zone_id)}")
             return
 
-        zone_id, entry_room_id = best_match
+        zone_id, entry_room_id = matches[0]
         target_room = self.rooms.get(entry_room_id)
-        if not target_room:
+        if not target_room or target_room.zone != zone_id:
             display.error("That beacon seems to have gone dark.")
             return
 
@@ -436,7 +430,7 @@ class MovementMixin:
         # If only one crossing, allow it (convenience for returning home)
         if len(crossings) == 1:
             if self.in_combat:
-                display.error("You're in combat! RETREAT, CONCEDE, or finish the fight.")
+                display.error("You can't cross in a fight.")
                 return
             direction = list(crossings.keys())[0]
             target_room = crossings[direction]
