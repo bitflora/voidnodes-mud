@@ -478,15 +478,10 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
                     self.handle_command(*parser.parse(cmd_raw))
                     continue
 
-                # Compel prompt — intercept before recruit/parser
-                if self.in_compel:
-                    self._handle_compel_input(raw.strip())
-                    continue
-
                 # QUIT alone ends the recruit puzzle. Keep that choice distinct.
-                if self.in_recruit or self.in_social_encounter:
+                if self.in_compel or self.in_recruit or self.in_social_encounter:
                     action = " ".join(raw.lower().split())
-                    if action in ("help", "?"):
+                    if not self.in_compel and action in ("help", "?"):
                         if self.in_recruit:
                             recruit.display_help_text()
                         else:
@@ -499,6 +494,11 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
                     if action == "save and quit" or (action == "quit" and not self.in_recruit):
                         self.cmd_quit([])
                         continue
+
+                # Compel prompt — intercept before recruit/parser
+                if self.in_compel:
+                    self._handle_compel_input(raw.strip())
+                    continue
 
                 # Recruit minigame — intercept raw input before parser
                 if self.in_recruit:
