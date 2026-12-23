@@ -690,8 +690,8 @@ class ItemsMixin:
         if art:
             char.remove_from_inventory(art_id)
             target_char.add_to_inventory(art_id)
-            self.state.setdefault("artifacts_status", {})[art_id] = "given"
-            self._on_artifact_resolved(art_id)
+            # Passing a find to the other player leaves its use up to them.
+            self._move_artifact(art_id, "inventory", target_role)
             display.success(f"You give the {art['name']} to {agent_data['name']}.")
             return
 

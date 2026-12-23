@@ -296,14 +296,15 @@ def _migrate_state(state):
         art.pop("room", None)
         art.pop("zone", None)
         art.pop("spawn_spot", None)
-        # If artifact was resolved, clear its location
-        if artifacts_status.get(art_id) in ("kept", "fed", "given"):
-            if art_id in (art.get("location") or {}).get("id", ""):
-                pass  # leave as-is if in inventory
-            # For kept artifacts, location is the character's inventory
-            # For fed artifacts, location is null (consumed)
-            if artifacts_status.get(art_id) == "fed":
-                art["location"] = None
+        if artifacts_status.get(art_id) == "fed":
+            art["location"] = None
+        elif artifacts_status.get(art_id) == "given":
+            # Older role handoffs left the old owner here. Keep any zone
+            # credit already awarded. A gift to an NPC has no player holder.
+            holders = [role for role in ("explorer", "steward")
+                       if art_id in state.get(role, {}).get("inventory", [])]
+            if len(holders) == 1:
+                art["location"] = {"type": "inventory", "id": holders[0]}
         # Remove artifact from room.items (artifacts are no longer displayed in rooms)
         for room in all_rooms.values():
             room_items = room.get("items", [])

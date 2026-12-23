@@ -138,8 +138,8 @@ def hint(game):
             display.info("Someone on this island needs a hand. Look for a roof.")
     elif game.in_combat:
         display.info("You can ATTACK, DEFEND or RETREAT.")
-    elif room and room.id == "skerry_landing" and "wax_feather" in game.explorer.inventory:
-        display.info("KEEP or FEED works with the name of a find.")
+    elif room and room.zone == "skerry" and "wax_feather" in game.current_character().inventory:
+        display.info("The seed can eat this find. KEEP and FEED take its name.")
     elif room and room.id == "skerry_landing":
         display.info("SEEK lets you sense the lights.")
     elif (room and room.id == "ws_shore" and game.state.get("basket_missed")
