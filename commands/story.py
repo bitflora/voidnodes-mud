@@ -391,9 +391,16 @@ class StoryMixin:
             else:
                 self._relocate_npc(npc_id, npc, "skerry_central")
 
-        # Buffer reports for steward if not already in steward phase
+        # Buffer reports for steward if not already in steward phase. Keep every
+        # missed night instead of overwriting the last one, so a steward who comes
+        # home after several days away hears about each. Label the night so the
+        # steward can tell them apart, and cap the backlog so a household that
+        # never visits home cannot pile up an endless list.
         if self.state.get("current_phase") != "steward" and reports:
-            self.state["pending_steward_reports"] = reports
+            night = ["Night {d}:".format(d=day)] + reports
+            pending = self.state.setdefault("pending_steward_reports", [])
+            pending.extend(night)
+            self.state["pending_steward_reports"] = self._cap_pending_reports(pending)
 
         self._log_event("day_transition", comic_weight=1,
                         day_number=day,
@@ -409,6 +416,19 @@ class StoryMixin:
         display.header("Overnight Report")
         for line in reports:
             print(line)
+
+    def _cap_pending_reports(self, pending):
+        """Keep only the most recent nights of buffered reports.
+
+        Each night's lines start with a "Night N:" header, so drop whole nights
+        from the front once the backlog grows past the cap. Keeps the newest
+        nights, which are the ones a returning steward cares about most.
+        """
+        max_nights = 10
+        headers = [i for i, line in enumerate(pending) if line.startswith("Night ")]
+        if len(headers) <= max_nights:
+            return pending
+        return pending[headers[-max_nights]:]
 
     def _transition_to_day1(self):
         """Transition from prologue to Day 1 Explorer Phase."""
