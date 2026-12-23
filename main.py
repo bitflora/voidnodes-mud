@@ -333,9 +333,23 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
                 display.error("Save failed. Play since your last save is lost.")
             else:
                 display.error("Save failed. Your disk may be full.")
-                display.info("You can still play. Type SAVE to try again.")
+                self._show_save_retry()
             return False
         return True
+
+    def _prompt_takes_commands(self):
+        """A name or a compel answer is read raw, so SAVE does not work there."""
+        return not (self.state.get("awaiting_world_seed_name") or self.in_compel)
+
+    def _show_save_retry(self):
+        """Offer only a retry that works at the prompt the player sees next."""
+        if self._prompt_takes_commands():
+            display.info("You can still play. Type SAVE to try again.")
+            return
+        display.info("You can still play. Press Ctrl-C to try the save again.")
+        display.info("The game may then close with no save.")
+        if self.state.get("awaiting_world_seed_name"):
+            display.seed_speak("What will you call me?")
 
     def run(self):
         """Main game loop."""
@@ -1039,7 +1053,8 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
             display.seed_speak(f"Placing you in stasis, {self.current_character().name}. I'll watch over you.")
         elif not last_try:
             self._quit_failed = True
-            display.info("To leave with no save, press Ctrl-C.")
+            if self._prompt_takes_commands():
+                display.info("To leave with no save, press Ctrl-C.")
             return
         self.running = False
 

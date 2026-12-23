@@ -266,6 +266,88 @@ class FailedSaveTests(unittest.TestCase):
         self.file = self.folder / f"{save._slot_name_for(game.state['world_seed_name'])}.json"
         self.assertEqual(self.resume().state["shared_turns"]["count"], 4)
 
+    def test_naming_keeps_its_prompt_after_a_failed_save(self):
+        for fixed in (False, True):
+            with self.subTest(fixed=fixed):
+                random.seed(17)
+                game = Game()
+                with redirect_stdout(io.StringIO()):
+                    game.new_game()
+
+                def lines():
+                    yield "bond"
+                    self.broken = True
+                    yield KeyboardInterrupt
+                    self.assertTrue(game.state["awaiting_world_seed_name"])
+                    self.assertEqual(list(self.folder.iterdir()), [])
+                    if not fixed:
+                        yield KeyboardInterrupt
+                        self.fail("A second Ctrl-C did not leave.")
+                    yield "moss"
+                    self.assertEqual(game.state["world_seed_name"], "Moss")
+                    self.assertFalse(game.state["awaiting_world_seed_name"])
+                    # A named seed is back at the command prompt.
+                    yield "save"
+                    self.broken = False
+                    yield "save"
+                    yield "quit"
+
+                log = self.play(game, lines())
+                naming = log.split("Save failed", 2)[1]
+                self.assertNotIn("SAVE", naming)
+                self.assertIn("Press Ctrl-C to try the save again", naming)
+                self.assertIn("What will you call me?", naming)
+                if fixed:
+                    self.assertIn("Type SAVE to try again", log)
+                    self.file = self.folder / "moss.json"
+                    self.assertEqual(self.resume().state["world_seed_name"], "Moss")
+                else:
+                    self.assertIn("Play since your last save is lost", log)
+                    self.assertEqual(list(self.folder.iterdir()), [])
+                self.broken = False
+
+    def test_ctrl_c_can_save_an_unnamed_seed_on_the_retry(self):
+        random.seed(17)
+        game = Game()
+        with redirect_stdout(io.StringIO()):
+            game.new_game()
+
+        def lines():
+            yield "bond"
+            self.broken = True
+            yield KeyboardInterrupt
+            self.broken = False
+            yield KeyboardInterrupt
+            self.fail("A good save did not end the game.")
+
+        self.assertEqual(self.play(game, lines()).count(STASIS), 1)
+        self.file = next(self.folder.iterdir())
+        resumed = self.resume()
+        self.play(resumed, ["moss", "quit"])
+        self.assertEqual(resumed.state["world_seed_name"], "Moss")
+
+    def test_compel_keeps_its_prompt_after_a_failed_save(self):
+        game = self.fresh(2)
+        with redirect_stdout(io.StringIO()):
+            game._present_compel({"aspect": "Loose Rock", "text": "The path shifts.",
+                                  "accept_text": "Stones hit your arm.", "stress": 1},
+                                 environmental=True)
+
+        def lines():
+            self.broken = True
+            yield KeyboardInterrupt
+            self.assertTrue(game.in_compel)
+            yield "accept"
+            self.assertFalse(game.in_compel)
+            self.broken = False
+            yield "quit"
+
+        log = self.play(game, lines())
+        self.assertEqual(log.count("Save failed"), 1)
+        self.assertNotIn("SAVE", log)
+        self.assertIn("Press Ctrl-C to try the save again", log)
+        self.assertTrue(self.resume().explorer.stress[0])
+
 
 if __name__ == "__main__":
     unittest.main()

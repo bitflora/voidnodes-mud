@@ -216,6 +216,41 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
                 server.close()
                 await server.wait_closed()
 
+    def test_host_says_the_next_move_retries_a_failed_first_save(self):
+        folder = save.SAVE_DIR
+        test = self
+
+        class Host:
+            async def serve(self, game):
+                del game.host
+                test.session = Session(game)
+
+        game = LiveGame()
+        game.host = Host()
+        with (redirect_stdout(io.StringIO()) as log,
+              patch("builtins.input", side_effect=["skip"]),
+              patch("os.replace", side_effect=OSError("full"))):
+            game.new_game()
+            game.run()
+        text = log.getvalue()
+        self.assertEqual(text.count("Save failed"), 1)
+        self.assertIn("The next move will try to save again", text.split("Save failed")[1])
+        self.assertNotIn("SAVE", text.split("Save failed")[1])
+        self.assertEqual(list(folder.iterdir()), [])
+
+        # The hint is true: a move that can't save is dropped, the next one saves.
+        session = self.session
+        start = session.game.state["explorer_location"]
+        with patch("os.replace", side_effect=OSError("full")):
+            with self.assertRaises(OSError):
+                session.turn("1", "east", session.view("1"))
+        self.assertEqual(session.game.state["explorer_location"], start)
+        session.turn("1", "east", session.view("1"))
+        self.slot = save._slot_name_for(session.game.state["world_seed_name"])
+        self.assertEqual(self.world(resume=True).game.state["explorer_location"],
+                         session.game.state["explorer_location"])
+        self.assertNotEqual(session.game.state["explorer_location"], start)
+
     async def test_failed_take_leaves_the_item_for_one_friend(self):
         session = self.world()
         session.game.state["explorer_location"] = "ws_shore"

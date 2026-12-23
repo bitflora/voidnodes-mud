@@ -27,6 +27,13 @@ class LiveGame(Game):
         super()._transition_to_day1()
         self.running = False
 
+    def _show_save_retry(self):
+        if self.state["current_phase"] == "prologue":
+            super()._show_save_retry()
+        else:
+            # The host has no prompt now. Each move from a seat saves the world.
+            display.info("You can still play. The next move will try to save again.")
+
     def run(self):
         if self.state["current_phase"] == "prologue":
             super().run()
