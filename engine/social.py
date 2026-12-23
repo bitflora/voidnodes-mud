@@ -591,9 +591,14 @@ def apply_festering_drain(game):
     social = get_festering_aspects(game)
     if not social:
         return 0, []
-    drain = len(social)
+    # Keep the seed alive and leave a fare for a steward still out.
+    steward = game.rooms.get(game.state.get("steward_location"))
+    reserve = 2 if steward and steward.zone != "skerry" else 1
+    drain = min(len(social), max(0, game.seed.motes - reserve))
+    if not drain:
+        return 0, [f"  Trouble at home weighs on {game.seed_name}. No motes to spare."]
     game.seed.spend_motes(drain)
-    messages = [f"  {game.seed_name} strains under unresolved tensions. (-{drain} mote{'s' if drain != 1 else ''})"]
+    messages = [f"  Trouble at home wears {game.seed_name} out. (-{drain} mote{'s' if drain != 1 else ''})"]
     return drain, messages
 
 
