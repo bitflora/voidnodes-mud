@@ -6,6 +6,16 @@ from engine import display, dice
 from engine.aspects import normalize_aspect
 
 
+# Words visible from the landing pad, before the player knows a zone's name.
+LANDING_CLUES = {
+    "white_steps": {"sun", "sun far below", "sun below"},
+    "debris_field": {"ship", "bits of a ship", "bits of ship"},
+    "coral_thicket": {"blue", "blue light", "blue light in the east"},
+    "frozen_wreck": {"ice", "ice in the west"},
+    "verdant_wreck": {"green", "green light", "green light above you"},
+}
+
+
 # Module-level constant used by _aspect_hint_words
 SKIP_WORDS = {"a", "an", "the", "of", "in", "is", "it", "that", "and", "but", "with", "for", "from", "to", "by"}
 
@@ -166,6 +176,12 @@ class MovementMixin:
                     return direction, target
             display.error("There's no path home from here.")
             return None, None
+
+        if room.id == "skerry_landing":
+            clue = query.removeprefix("the ")
+            for direction, target in crossings.items():
+                if clue in LANDING_CLUES.get(target.zone, ()):
+                    return direction, target
 
         # Try each crossing — check if all query words appear in the zone aspect
         query_words = query.split()
