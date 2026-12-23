@@ -1019,12 +1019,6 @@ class Game(CombatMixin, MovementMixin, ItemsMixin, NpcsMixin, ArtifactsMixin,
             # Show any day transition reports the steward missed
             self._show_pending_steward_reports()
 
-            if not self.state.get("_first_steward_hint"):
-                self.state["_first_steward_hint"] = True
-                print()
-                display.seed_speak("While you're here — CHECK SKERRY to see what needs doing.")
-                display.seed_speak("BUILD things, ASSIGN workers, keep this place running.")
-
         else:
             # Steward → Explorer (same day — day ticks when explorer returns)
             self.state["current_phase"] = "explorer"

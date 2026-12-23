@@ -151,6 +151,8 @@ def hint(game):
         display.info("What keeps the roots growing?")
     elif room and room.role == "garden":
         display.info("SURVEY shows what grows here.")
+    elif room and room.zone == "skerry" and game.state["current_phase"] == "steward":
+        display.info("CHECK SKERRY shows what needs work.")
     else:
         display.info("LOOK at one thing that caught your eye.")
 

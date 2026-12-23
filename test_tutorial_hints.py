@@ -36,6 +36,15 @@ class DiscoveryTests(unittest.TestCase):
                         "White Steps in the Sun", "SEEK DEAD", "Try INVOKE"):
             self.assertNotIn(spoiler, opening + resumed)
 
+    def test_first_steward_switch_waits_for_a_hint_request(self):
+        first = self.run_game("skip", "switch steward", "quit")
+        self.assertIn("STEWARD", first)
+        self.assertNotIn("CHECK SKERRY", first)
+        self.assertNotIn("ASSIGN workers", first)
+        clue = "CHECK SKERRY shows what needs work."
+        self.assertIn(clue, self.run_game("1", "hint", "quit"))
+        self.assertNotIn(clue, self.run_game("1", "switch explorer", "hint", "quit"))
+
     def test_requested_hint_and_skip(self):
         output = self.run_game("hint", "skip", "quit")
         self.assertIn("You come to awareness in a sea of emptiness,", output)
