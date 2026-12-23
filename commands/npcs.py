@@ -775,6 +775,10 @@ class NpcsMixin:
         for npc_id in self.state.get("recruited_npcs", []):
             npc = self.npcs_db.get(npc_id, {})
             if npc.get("following"):
+                # Someone who set out from home may still be listed there.
+                old_room = self.rooms.get(npc.get("location"))
+                if old_room:
+                    old_room.remove_npc(npc_id)
                 npc["location"] = target_room_id
 
     def _followers_to_skerry(self):

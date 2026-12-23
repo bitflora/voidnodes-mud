@@ -74,6 +74,14 @@ class SkerryMgmtMixin:
                 self._relocate_npc(npc_id, npc, r.id)
                 return
 
+    def _is_away(self, npc):
+        """A traveler can't take a job or a bed until they come home."""
+        room = self.rooms.get(self.state["explorer_location"])
+        if not npc.get("following") or room.zone == "skerry":
+            return False
+        display.error(f"{npc['name']} is out with {self.explorer_name}. Bring them home first.")
+        return True
+
     def _count_settled_in_room(self, room_id):
         """Count how many NPCs are settled (housed) in a room."""
         return sum(1 for n in self.npcs_db.values()
@@ -126,6 +134,8 @@ class SkerryMgmtMixin:
         npc_id, npc = self._find_in_db(npc_target, self.npcs_db)
         if not npc or not npc.get("recruited"):
             display.error(f"No recruited companion named '{npc_target}'.")
+            return
+        if self._is_away(npc):
             return
 
         # SETTLE <npc> IN <room> — housing assignment
@@ -205,6 +215,8 @@ class SkerryMgmtMixin:
         npc_id, npc = self._find_in_db(npc_target, self.npcs_db)
         if not npc or not npc.get("recruited"):
             display.error(f"No recruited NPC named '{npc_target}'.")
+            return
+        if self._is_away(npc):
             return
 
         # Try matching as a subtask ID first (e.g., "water plants" → "water_plants")
