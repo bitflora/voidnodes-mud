@@ -755,10 +755,14 @@ class ExamineMixin:
 
         char = self.current_character()
         invoke_bonus = self._consume_invoke_bonus(skill="Investigate")
-        skill_val = char.get_skill("Investigate") + invoke_bonus
+        # A sorted yard helps whoever searches it, not only people with a job there
+        yard_bonus = room.salvage_level
+        skill_val = char.get_skill("Investigate") + invoke_bonus + yard_bonus
         total, shifts, dice_result = dice.skill_check(skill_val, difficulty)
 
         label = f"Investigate+{invoke_bonus}" if invoke_bonus else "Investigate"
+        if yard_bonus:
+            display.info(f"  The sorted scrap helps you search. (+{yard_bonus})")
         if times_searched > 0:
             display.info(f"  You've searched here {times_searched} time{'s' if times_searched != 1 else ''} before. (DC {difficulty})")
         print(f"  Investigate: {dice.roll_description(dice_result, skill_val, label)} vs DC {difficulty}")
