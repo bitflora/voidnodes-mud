@@ -1,7 +1,7 @@
 {
     "id": "debris_field",
     "name": "The Debris Field",
-    "description": "A slowly tumbling mass of grey hull plating, olive-drab cargo containers, and twisted structural steel, spread across a pocket of void. The pieces rotate in silence, catching dull metallic light. The wreckage of a great vessel \u2014 shattered, scattered, and cold.",
+    "description": "A huge ship broke apart here. Green boxes tumble past sheets of twisted steel. One by one, they catch the light and turn dark again.",
     "aspect": {"text": "A Dead Ship Still Full of Secrets", "affinity": ["Investigate", "Notice"]},
     "difficulty": "easy",
     "scavenge_pool": [
@@ -17,7 +17,7 @@
         {
             "id": "df_entrance",
             "name": "Edge of the Debris Field",
-            "description": "Jagged shards of grey hull plating drift lazily against the black void, spinning slow enough to catch dull reflections of distant light. The largest pieces \u2014 bent girders, crumpled bulkheads \u2014 hum faintly, as if the wreckage still remembers being whole. A clear path back to the skerry lies to the south.",
+            "description": "Broken bits of a ship drift in the dark. A bent beam hums as it spins past. For a moment, the whole ship seems to hum with it. The path south leads home.",
             "zone": "debris_field",
             "exits": {
                 "south": "skerry_landing",
@@ -37,7 +37,7 @@
         {
             "id": "df_cargo_bay",
             "name": "Shattered Cargo Bay",
-            "description": "The remnants of a cargo hold, its outer walls peeled back like a tin can to expose rust-brown internal plating. Crates of dull green and grey bob gently in the void, some still sealed with corroded latches. Emergency strip-lighting along the ceiling flickers orange in places, casting long shadows between the floating containers.",
+            "description": "The side of the ship curls back like a tin lid. Green boxes bob in the gap. Rust seals some of them shut. An orange lamp blinks overhead. Long shadows sweep the deck.",
             "zone": "debris_field",
             "exits": {
                 "south": "df_entrance",
@@ -60,7 +60,7 @@
         {
             "id": "df_hull_breach",
             "name": "Gaping Hull Breach",
-            "description": "A massive hole torn through the outer hull, its ragged edges dark with corrosion. Layers of internal structure are exposed \u2014 insulation foam, conduit bundles, structural ribs \u2014 like looking into the cross-section of a body. Sparks flash intermittently from deeper in the wreckage, throwing harsh white light across the twisted metal.",
+            "description": "A hole gapes in the side of the ship. Strips of yellow foam hang from its steel ribs. Deep in the gap, a wire spits sparks. Each flash turns the ribs bone white.",
             "zone": "debris_field",
             "exits": {
                 "west": "df_entrance",
@@ -82,7 +82,7 @@
         {
             "id": "df_control_room",
             "name": "Ruined Control Room",
-            "description": "A cramped room ringed with dead consoles, their dark screens cracked and frosted with corrosion. A single emergency light overhead bathes everything in dull amber. Someone has cleared a workspace near the listing captain's chair \u2014 tools laid out in precise rows on a sheet of fabric, oil rags folded neatly beside them.",
+            "description": "Every screen is dark. A golden light falls on the captain's chair. It leans to one side. On a square of cloth, tools lie in neat rows. Who took such care?",
             "zone": "debris_field",
             "exits": {
                 "south": "df_hull_breach",
@@ -101,7 +101,7 @@
         {
             "id": "df_engine_room",
             "name": "Engine Room Wreckage",
-            "description": "A cavernous space dominated by massive turbines split open like cracked eggs, their dark cores exposed. Oil has pooled and frozen in black sheets across the deck. Among the wreckage, a cylindrical device the size of a person pulses with faint blue-white light \u2014 the Stabilization Engine, still drawing power from something.",
+            "description": "The engines split like eggs when the ship broke apart. Black oil froze in puddles on the floor. A thread of blue light follows each crack in the oil.",
             "zone": "debris_field",
             "exits": {
                 "south": "df_cargo_bay"
@@ -124,7 +124,7 @@
         {
             "id": "rat_swarm",
             "name": "Rat Swarm",
-            "description": "A chittering mass of pale, eyeless rats with translucent skin stretched tight over visible bones. They pour from cracks in the bulkhead like liquid, each one small but the whole swarm a gnawing tide.",
+            "description": "Small white rats spill through a crack in the wall. They have no eyes. You can see each bone through their skin. Their teeth click like rain.",
             "aspects": [
                 {"text": "Eyeless and Hunting by Sound", "affinity": ["Notice"]},
                 {"text": "Each One Fragile Alone", "affinity": ["Fight"]}
@@ -147,7 +147,7 @@
         {
             "id": "hound_of_annwn",
             "name": "Hound of Annwn",
-            "description": "A spectral hound with white fur and red-tipped ears, its form flickering between solid and translucent. It watches you with ancient, knowing eyes, and its growl resonates in your chest.",
+            "description": "A white hound pricks its ears. The tips are red. For a blink, you see right through it. You feel its growl in your chest.",
             "aspects": [
                 {"text": "Between This World and the Next", "affinity": ["Will", "Notice"]},
                 {"text": "Those Jaws Cut Through Metal", "affinity": ["Fight", "Physique"]}
@@ -170,7 +170,7 @@
         {
             "id": "corroded_automaton",
             "name": "Corroded Automaton",
-            "description": "A maintenance robot gone wrong. Its corroded frame jerks with erratic, dangerous movements. Sparks fly from exposed wiring.",
+            "description": "A rusty robot jerks from side to side. Loose wires spit sparks as it swings one heavy arm.",
             "aspects": [
                 {"text": "Doesn't Know What It's Doing Anymore", "affinity": ["Fight"]},
                 {"text": "One Spark From a Short Circuit", "affinity": ["Notice", "Crafts"]}

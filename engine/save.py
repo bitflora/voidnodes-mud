@@ -84,9 +84,27 @@ def load_game(slot_name):
     return state
 
 
+# Only replace the original prose. An old world may have its own text.
+_OLD_ENGINE_ROOM = (
+    'A cavernous space dominated by massive turbines split open like cracked '
+    'eggs, their dark cores exposed. Oil has pooled and frozen in black sheets '
+    'across the deck. Among the wreckage, a cylindrical device the size of a '
+    'person pulses with faint blue-white light — the Stabilization Engine, '
+    'still drawing power from something.'
+)
+
+
 def _migrate_state(state):
     """Migrate old save data to current format."""
     # Old worlds carry their own copies of room and item text.
+    wreck = state.get("zones", {}).get("debris_field", {})
+    for room in wreck.get("rooms", []):
+        if room.get("id") == "df_engine_room" and room.get("description") == _OLD_ENGINE_ROOM:
+            stock = load_data_file("zones/debris_field.json")
+            for original in stock["rooms"]:
+                if original["id"] == room["id"]:
+                    room["description"] = original["description"]
+                    break
     feather = state.get("artifacts", {}).get("wax_feather", {})
     if "discovery_text" in feather:
         feather["discovery_text"] = feather["discovery_text"].removesuffix(" Try TAKE FEATHER.")
