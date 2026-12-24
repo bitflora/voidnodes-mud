@@ -130,12 +130,11 @@ class SkerryMgmtMixin:
 
         # SETTLE <npc> IN <room> — housing assignment
         if room_target:
-            # Fuzzy-match room name
-            target_room = None
-            for r in self.skerry.get_all_rooms():
-                if room_target in r.name.lower() or room_target == r.id:
-                    target_room = r
-                    break
+            # Fuzzy-match room name. An upgrade renames a room, so try its first name too.
+            rooms = self.skerry.get_all_rooms()
+            target_room = next((r for r in rooms if room_target in r.name.lower() or room_target == r.id), None)
+            if not target_room:
+                target_room = next((r for r in rooms if room_target == r.id.removeprefix("skerry_")), None)
             if not target_room:
                 display.error(f"No skerry room matching '{room_target}'.")
                 return
