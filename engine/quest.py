@@ -198,7 +198,7 @@ def get_quest_talk(npc_id, npc, game_state):
         game_state["pending_npc_question"] = {
             "npc_id": "lira",
             "key": "tools_question",
-            "room_id": "vw_greenhouse",
+            "room_id": npc["location"],  # she may be on the road with you
         }
         return {"lines": lines, "say_hint": True}
 
