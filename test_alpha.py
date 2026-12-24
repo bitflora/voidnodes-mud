@@ -453,12 +453,64 @@ class AlphaTests(unittest.TestCase):
         self.assertTrue(self.g.in_recruit)
         self.assertEqual(self.g.explorer.fate_points, points - 1)
         for msg in (loss, refusal):
-            self.assertIn("SEEK HOME", msg.getvalue())
+            self.assertIn("1 fate point", msg.getvalue())
+            self.assertIn("dawn", msg.getvalue())
+            self.assertNotIn("SEEK HOME", msg.getvalue())
+
+    def test_recruit_clue_is_optional_even_after_reload(self):
+        from copy import deepcopy
+
+        random.seed(0)
+        self.g = Game()
+        self.g.new_game()
+        self.play("skip", "east", "south", "seek dead ship")
+        with redirect_stdout(io.StringIO()) as entry:
+            self.play("recruit varis")
+        for word in ("You could", "Move with", "Type HELP", "INVOKE", "variant"):
+            self.assertNotIn(word, entry.getvalue())
+        self.play("save")
+        slot = save._slot_name_for(self.g.state["world_seed_name"])
+        self.g = Game()
+        self.g.load(slot)
+        self.assertTrue(self.g.in_recruit)
+        before = deepcopy(self.g.recruit_state)
+        points = self.g.explorer.fate_points
+        with redirect_stdout(io.StringIO()) as quiet:
+            for cmd in ("hinted", "done", "stop", "help"):
+                self.g._handle_recruit_input(cmd)
+        self.assertIn("HINT", quiet.getvalue())
+        self.assertIn("Up", quiet.getvalue())
+        self.assertNotIn("Which color", quiet.getvalue())
+        with redirect_stdout(io.StringIO()) as clue:
+            self.g._handle_recruit_input("  HiNt ")
+        self.assertIn("Which color", clue.getvalue())
+        self.assertEqual(before, self.g.recruit_state)
+        self.assertEqual(points, self.g.explorer.fate_points)
+        with redirect_stdout(io.StringIO()) as loss:
+            self.g._handle_recruit_input("quit")
+        self.assertIn("1 fate point", loss.getvalue())
+        for word in ("Watch the low", "Try RECRUIT", "Which color"):
+            self.assertNotIn(word, loss.getvalue())
+
+    def test_recruit_board_accepts_direction_words_from_help(self):
+        from engine import recruit
+
+        random.seed(0)
+        self.g = Game()
+        self.g.new_game()
+        self.play("skip", "east", "south", "seek dead ship", "recruit varis")
+        state = self.g.recruit_state
+        for word, tactic in (("up", "WHEEDLE"), ("left", "APPEAL"),
+                             ("down", "SUGGEST"), ("right", "DESCRIBE")):
+            with self.subTest(word=word):
+                with patch.object(recruit, "apply_move", return_value=(False, [])) as move:
+                    self.g._handle_recruit_input(word)
+                    move.assert_called_once_with(state, tactic)
 
     def test_end_talk_keeps_earned_win(self):
         from engine import recruit
 
-        for finish in ("done", "quit"):
+        for finish in ("done", "quit", "stop"):
             with self.subTest(finish=finish):
                 random.seed(0)
                 self.g = Game()
@@ -469,8 +521,12 @@ class AlphaTests(unittest.TestCase):
                 self.assertTrue(self.g.in_recruit)
                 self.g._handle_recruit_input("help")
                 state = self.g.recruit_state
-                while self.g.in_recruit and state["score"] < state["threshold"]:
-                    self.g._handle_recruit_input(recruit.get_available_directions(state)[0])
+                with redirect_stdout(io.StringIO()) as win:
+                    while self.g.in_recruit and state["score"] < state["threshold"]:
+                        self.g._handle_recruit_input(recruit.get_available_directions(state)[0])
+                self.assertIn("will join", win.getvalue())
+                self.assertNotIn("Type DONE", win.getvalue())
+                self.assertNotIn("bonus", win.getvalue())
                 self.assertTrue(self.g.in_recruit)
                 self.g._handle_recruit_input(finish)
                 self.assertFalse(self.g.in_recruit)

@@ -360,16 +360,10 @@ class NpcsMixin:
         display.seed_speak(f"We have space for {remaining} more at the skerry.")
 
 
-    def _recruit_retry_hint(self, name):
-        if self.current_character().fate_points:
-            display.info(f"Try RECRUIT {name.upper()} again. It costs 1 fate point.")
-            return
-        display.info("You need 1 fate point to try again.")
-        if self.current_room().zone == "skerry":
-            display.info("As the steward, type REST. You get points back at dawn.")
-        else:
-            display.info("Go back to where you landed. Type SEEK HOME.")
-            display.info("You get points back at dawn.")
+    def _show_retry_cost(self, name):
+        display.info(f"It costs 1 fate point to recruit {name} again.")
+        if not self.current_character().fate_points:
+            display.info("You have none left. You get more at dawn.")
 
     def cmd_recruit(self, args):
         if self.state["current_phase"] == "steward":
@@ -418,7 +412,7 @@ class NpcsMixin:
         attempts = npc.get("recruit_attempts", 0)
         if attempts > 0:
             if not char.spend_fate_point():
-                self._recruit_retry_hint(npc["name"])
+                self._show_retry_cost(npc["name"])
                 return
             display.info(f"You spent 1 fate point. You have {char.fate_points} left.")
 
@@ -436,11 +430,11 @@ class NpcsMixin:
         threshold = recruit.calculate_threshold(base_threshold, shifts, grid_size)
 
         if shifts >= 0:
-            display.success(f"  Your pitch is strong. Threshold: {threshold} steps.")
+            display.success(f"  They lean in. Goal: {threshold} steps.")
         elif shifts >= -2:
-            display.narrate(f"  A lukewarm start. Threshold: {threshold} steps.")
+            display.narrate(f"  They wait. Goal: {threshold} steps.")
         else:
-            display.warning(f"  Tough crowd. Threshold: {threshold} steps.")
+            display.warning(f"  They frown. Goal: {threshold} steps.")
         print()
 
         # Show NPC greeting for context
@@ -460,27 +454,11 @@ class NpcsMixin:
         self.recruit_state = state
         self.in_recruit = True
 
-        seed_hex = f"{state['seed']:06X}"
-        display.info(f"  Conversation variant: {seed_hex}")
-        print()
-
-        display.info("Move with W (up), A (left), S (down), or D (right).")
-        display.info("Each step scores a point. Visit each color before it fades. Type HELP for tips.")
         # Show initial board
         recruit.display_board(state, npc["name"])
         flavor = recruit.get_npc_flavor(state, state["score"] / threshold)
         if flavor:
             display.narrate(f"  {flavor}")
-
-        # Tutorial hint: INVOKE works in recruitment too
-        if not self.state.get("tutorial_complete") and not self.state.get("_recruit_invoke_hint"):
-            self.state["_recruit_invoke_hint"] = True
-            print()
-            display.seed_speak("Your aspects have power here too.")
-            display.seed_speak("INVOKE <aspect> to tip the conversation — PUSH lowers")
-            display.seed_speak("the threshold, COUNTER resets a fading topic, RESTORE")
-            display.seed_speak("reopens closed lines of argument.")
-            display.seed_speak("Type INVOKE with no arguments to see your options.")
 
         print()
 
@@ -500,16 +478,18 @@ class NpcsMixin:
 
         cmd = raw.lower().strip()
 
-        # Help
+        if cmd == "hint":
+            display.info("Which color will fade first?")
+            return
         if cmd in ("help", "?"):
             recruit.display_help_text()
             return
 
         # Once the goal is met, more moves are optional.
-        if cmd in ("done", "quit", "abandon"):
+        if cmd in ("done", "stop", "quit", "abandon"):
             won = state["score"] >= state["threshold"]
-            if cmd == "done" and not won:
-                display.info(f"You need {state['threshold'] - state['score']} more points. Try HELP.")
+            if cmd in ("done", "stop") and not won:
+                display.info(f"You need {state['threshold'] - state['score']} more points.")
                 return
             self._resolve_recruit(won=won)
             return
@@ -526,14 +506,14 @@ class NpcsMixin:
 
         # Parse direction
         direction_map = {
-            "w": "WHEEDLE", "wheedle": "WHEEDLE",
-            "a": "APPEAL", "appeal": "APPEAL",
-            "s": "SUGGEST", "suggest": "SUGGEST",
-            "d": "DESCRIBE", "describe": "DESCRIBE",
+            "up": "WHEEDLE", "w": "WHEEDLE", "wheedle": "WHEEDLE",
+            "left": "APPEAL", "a": "APPEAL", "appeal": "APPEAL",
+            "down": "SUGGEST", "s": "SUGGEST", "suggest": "SUGGEST",
+            "right": "DESCRIBE", "d": "DESCRIBE", "describe": "DESCRIBE",
         }
         direction = direction_map.get(cmd)
         if not direction:
-            display.error("Type a tactic (W/A/S/D), INVOKE <aspect>, QUIT, or HELP.")
+            display.error("That move does not fit this talk.")
             return
 
         # Apply move
@@ -551,7 +531,7 @@ class NpcsMixin:
         if state["score"] >= state["threshold"] and not state.get("threshold_reached"):
             state["threshold_reached"] = True
             print()
-            display.success(f"  {npc_name} will join you! Type DONE to stop or play on for a bonus.")
+            display.success(f"  {npc_name} will join you! You can stop now.")
 
         # Check game over (no valid moves)
         if not recruit.has_valid_moves(state):
@@ -643,7 +623,7 @@ class NpcsMixin:
             floor = int(total_tiles * 0.4)
             push_amount = 4 if bonus == 2 else 3
             state["threshold"] = max(floor, old_threshold - push_amount)
-            display.info(f"  Threshold: {old_threshold} → {state['threshold']}")
+            display.info(f"  Goal: {old_threshold} → {state['threshold']}")
         elif effect == "COUNTER":
             recruit.reset_lowest_counter(state)
         elif effect == "RESTORE":
@@ -654,7 +634,7 @@ class NpcsMixin:
         if state["score"] >= state["threshold"] and not state.get("threshold_reached"):
             state["threshold_reached"] = True
             print()
-            display.success(f"  {npc_name} will join you! Type DONE to stop or play on for a bonus.")
+            display.success(f"  {npc_name} will join you! You can stop now.")
 
         recruit.display_board(state, npc_name)
 
@@ -741,7 +721,7 @@ class NpcsMixin:
                     display.success(f"  A flawless conversation. {npc_name} trusts you completely.")
 
             npc["loyalty"] = base_loyalty
-            display.info(f"  Score: {state['score']}/{state['threshold']} (+{over} over par, variant: {seed_hex})")
+            display.info(f"  Score: {state['score']}/{state['threshold']}")
 
             flawless = all_visited and not state["eliminated"]
             self._log_event("recruit_success", comic_weight=7 if flawless else 5,
@@ -751,17 +731,11 @@ class NpcsMixin:
                             flawless=flawless,
                             variant=seed_hex.lower())
 
-            if not self.state.get("_recruit_settle_hint"):
-                self.state["_recruit_settle_hint"] = True
-                print()
-                display.seed_speak("They'll follow you for now. Bring them back to the skerry")
-                display.seed_speak(f"and {self.steward_name} can SETTLE them at a building.")
         else:
             npc["recruit_attempts"] = npc.get("recruit_attempts", 0) + 1
             display.narrate(self._sub_dialogue(npc["dialogue"].get("recruit_fail", f"{npc_name} isn't convinced yet.")))
-            display.info(f"  Score: {state['score']}/{state['threshold']} (variant: {seed_hex})")
-            self._recruit_retry_hint(npc_name)
-            display.info("  Watch the low numbers. Step on a color before it hits zero.")
+            display.info(f"  Score: {state['score']}/{state['threshold']}")
+            self._show_retry_cost(npc_name)
             self._log_event("recruit_failed", comic_weight=3,
                             npc_name=npc_name, npc_id=npc_id,
                             score=state["score"], threshold=state["threshold"],

@@ -233,15 +233,15 @@ def apply_move(state, direction):
 
     # Bounds check
     if not (0 <= nr < grid_size and 0 <= nc < grid_size):
-        return False, ["You can't go that way — edge of the conversation space."]
+        return False, ["That is the edge of the board."]
 
     # Already visited
     if (nr, nc) in state["visited"]:
-        return False, ["You've already made that point. Try a different direction."]
+        return False, ["You made that point once."]
 
     # Eliminated
     if (nr, nc) in state["eliminated"]:
-        return False, ["That line of argument is dead. Pick another direction."]
+        return False, ["That tile has faded."]
 
     # Valid move — update state
     state["pos"] = (nr, nc)
@@ -415,19 +415,6 @@ def display_board(state, npc_name):
 
     print()
 
-    # Available moves
-    dirs = get_available_directions(state)
-    if dirs:
-        dir_str = ", ".join(
-            f"{display.BRIGHT_WHITE}{d[0]}{display.RESET}{display.BOLD}{d[1:]}{display.RESET}"
-            for d in dirs
-        )
-        print(f"  You could: {dir_str}")
-    else:
-        print(f"  {display.DIM}No valid moves remain.{display.RESET}")
-
-    print()
-
 
 def display_help_text():
     """Show minigame rules."""
@@ -444,7 +431,7 @@ def display_help_text():
 
   Each color is a topic. Step on a color to set its count to {MAX_COUNTER}.
   All other counts drop by one. At zero, that color fades away.
-  You cannot use the same tile twice. Plan a path back to low counts.
+  You cannot use the same tile twice.
 
   Type INVOKE to see your clues. Spend one fate point to use one.
   Type INVOKE, a clue, then one of these words.
@@ -454,6 +441,7 @@ def display_help_text():
 
   DONE       Take the win once you reach the goal.
   QUIT       End the talk. You win if you met the goal.
+  HINT       Get one clue.
   HELP       Read these rules again.
   Enter      See the board again.
 """)
