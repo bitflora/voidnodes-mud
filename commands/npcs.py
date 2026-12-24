@@ -144,7 +144,7 @@ class NpcsMixin:
 
         # Allow info commands during encounters
         if cmd in ("stat", "stats", "status"):
-            self.cmd_stat([])
+            self.cmd_status([])
             return
         if cmd.startswith("probe ") or cmd.startswith("check "):
             parts = cmd.split(None, 1)
