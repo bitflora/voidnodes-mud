@@ -365,7 +365,8 @@ class ExamineMixin:
             tier_names = {0: "Basic Shelter", 1: "Barracks", 2: "Commons"}
             tier_label = tier_names.get(shelter.shelter_level, "Basic Shelter")
             print(f"  Tier: {tier_label} (Level {shelter.shelter_level}/2)")
-            print(f"  Beds: {shelter.barracks_spaces}  |  Max workers: {shelter.max_workers}")
+            used = self._count_settled_in_room(shelter.id)
+            print(f"  Beds taken: {used}/{shelter.recruit_beds}  |  Max workers: {shelter.max_workers}")
             from commands.building import BuildingMixin
             shelter_tiers = BuildingMixin.UPGRADE_TIERS.get("shelter", {})
             next_tier = shelter_tiers.get("tiers", {}).get(shelter.shelter_level)
@@ -470,14 +471,11 @@ class ExamineMixin:
                     settled_npcs = [n for n in self.npcs_db.values()
                                     if n.get("recruited") and n.get("settled_room") == room.id]
                     settled_labels = [f"{n['name']} ({n.get('mood', 'content')})" for n in settled_npcs]
-                    # Explorer and steward live in the basic shelter
                     if room.id == "skerry_shelter":
-                        settled_labels = [self.explorer.name, self.steward.name] + settled_labels
-                    beds = f"{len(settled_labels)}/{room.max_workers}"
+                        print(f"    Home of {self.explorer.name} and {self.steward.name}")
+                    print(f"    Beds taken: {len(settled_npcs)}/{room.recruit_beds}")
                     if settled_labels:
-                        print(f"    {display.DIM}Residents:{display.RESET} {', '.join(settled_labels)} {display.DIM}({beds}){display.RESET}")
-                    else:
-                        print(f"    {display.DIM}Residents: — ({beds} beds){display.RESET}")
+                        print(f"    {display.DIM}Residents:{display.RESET} {', '.join(settled_labels)}")
                     # Who's working on this room's task
                     task_for_role = self._role_to_task(room.role)
                     worker_npcs = [n for n in self.npcs_db.values()
@@ -499,8 +497,7 @@ class ExamineMixin:
                          if n.get("recruited") and not n.get("settled_room")]
             if unsettled:
                 labels = [f"{n['name']} ({n.get('mood', 'content')})" for n in unsettled]
-                print(f"\n  {display.BRIGHT_YELLOW}Unsettled:{display.RESET} {', '.join(labels)}")
-                print(f"  {display.DIM}Use SETTLE <name> IN <room> to assign them a bed.{display.RESET}")
+                print(f"\n  {display.BRIGHT_YELLOW}No bed yet:{display.RESET} {', '.join(labels)}")
 
             # Show idle NPCs
             idle = [n for n in self.npcs_db.values()
@@ -508,7 +505,6 @@ class ExamineMixin:
             if idle:
                 labels = [f"{n['name']} ({n.get('mood', 'content')})" for n in idle]
                 print(f"\n  {display.BRIGHT_YELLOW}Idle:{display.RESET} {', '.join(labels)}")
-                print(f"  {display.DIM}Use ASSIGN <name> <task> to put them to work.{display.RESET}")
 
             # Buildable and upgradable structures (shared helper in BuildingMixin)
             self._display_buildable_structures()

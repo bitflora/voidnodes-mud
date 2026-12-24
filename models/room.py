@@ -28,6 +28,11 @@ class Room:
         self.shelter_level = data.get("shelter_level", 0)
         self.garden_level = data.get("garden_level", 0)
 
+    @property
+    def recruit_beds(self):
+        """The shelter has dedicated beds. Other work rooms use their crew limit."""
+        return self.barracks_spaces or self.max_workers
+
     def discover(self):
         """Mark room as discovered."""
         self.discovered = True

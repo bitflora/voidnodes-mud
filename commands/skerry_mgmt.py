@@ -149,8 +149,8 @@ class SkerryMgmtMixin:
 
             # Check bed capacity
             settled_count = self._count_settled_in_room(target_room.id)
-            if settled_count >= target_room.max_workers:
-                display.error(f"{target_room.name} is full — {settled_count}/{target_room.max_workers} beds taken.")
+            if settled_count >= target_room.recruit_beds:
+                display.error(f"{target_room.name} is full. Beds taken: {settled_count}/{target_room.recruit_beds}.")
                 return
 
             # Clear old housing if any
@@ -345,10 +345,8 @@ class SkerryMgmtMixin:
                 tier_names = {1: "Salvage Yard", 2: "Reclamation Hub"}
                 tier_label = tier_names.get(room.salvage_level, "")
                 header += f" — {tier_label} (+{room.salvage_level} salvage bonus)"
-            elif room.role == "communal" and room.shelter_level > 0:
-                tier_names = {1: "Barracks", 2: "Commons"}
-                tier_label = tier_names.get(room.shelter_level, "")
-                header += f" — {tier_label} ({room.barracks_spaces} beds)"
+            elif room.id == "skerry_shelter":
+                header += f" — {room.recruit_beds} beds"
             print(header)
             for st in st_defs:
                 # Find who's working on this subtask
