@@ -500,15 +500,14 @@ class CombatMixin:
         if self.in_combat:
             display.warning(f"Emergency retreat! {self.seed_name} pulls you back to safety.")
             self._seed_extraction()
+        elif self.current_room().zone == "skerry":
+            display.info("You're already home.")
         else:
-            # FWOOM back to skerry
-            from_room = self.current_room()
-            to_room = self.rooms.get("skerry_landing")
-            self.state["explorer_location"] = "skerry_landing"
-            self._move_followers("skerry_landing")
-            if from_room and to_room and from_room.zone != "skerry":
-                self._narrate_void_crossing(from_room, to_room)
-            display.display_room(to_room, self.game_context())
+            # No fight means no rescue. Take the same trip SEEK HOME does.
+            entry = self.state["zones"][self.current_room().zone]["entry_room"]
+            self.state["explorer_location"] = entry
+            self._move_followers(entry)
+            self.cmd_seek(["home"])
 
     def _start_combat(self, enemy_id):
         """Initialize combat state for a new encounter."""
