@@ -145,6 +145,11 @@ def hint(game):
     elif (room and room.id == "ws_shore" and game.state.get("basket_missed")
           and not game.state.get("basket_raised")):
         display.info("What could you toss through the loop and pull back?")
+    elif (room and room.zone != "skerry" and not room.has_enemies()
+          and (game.state["current_phase"] == "explorer" or room.zone in game.state.get("beacons", {}))
+          and any(key not in game.state.get("artifacts_status", {}) and art.get("hint_sensory")
+                  for key, art in game._artifacts_in_room(room.id))):
+        display.info("SCAVENGE lets you search this spot.")
     elif room and room.zone != "skerry" and game._get_void_crossings(room):
         display.info("SEEK HOME calls the thread back.")
     elif room and room.id == "vw_root_wall":

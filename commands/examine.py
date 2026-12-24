@@ -581,7 +581,7 @@ class ExamineMixin:
             if target in art.get("name", "").lower() or target == art_id or target in art.get("hint_sensory", "").lower():
                 if art_id not in self.state.get("artifacts_status", {}):
                     # Undiscovered — can't PROBE what you haven't noticed
-                    display.narrate("You sense something here, but you'd need to SCAVENGE the room to find it.")
+                    display.narrate("Something is here. You can't see it yet.")
                 else:
                     display.header(art["name"])
                     display.narrate(self.sub(art["description"]))

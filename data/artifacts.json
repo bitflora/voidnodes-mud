@@ -48,8 +48,8 @@
             "type": "room",
             "id": "df_engine_room"
         },
-        "discovery_text": "Among the wreckage of the turbines, you spot a device that's still intact \u2014 still humming. The Stabilization Engine. It pulses faintly, as if waiting to be useful again.",
-        "hint_sensory": "something humming through the walls \u2014 mechanical, steady, like it never stopped running",
+        "discovery_text": "The great wheels lie in bits. One small engine still hums. Its blue light beats like a heart.",
+        "hint_sensory": "a low humming sound in the wall",
         "notice_dc": 1,
         "originZone": "debris_field"
     },
@@ -73,8 +73,8 @@
             "type": "room",
             "id": "df_cargo_bay"
         },
-        "discovery_text": "Wedged between two crumpled cargo containers, a cylinder of layered metal glows faintly from within. The Salvage Core. It hums when you touch it \u2014 already scanning, already sorting, already deciding what can be saved.",
-        "hint_sensory": "a faint warmth between the containers \u2014 something recycling power from the wreckage around it",
+        "discovery_text": "A metal tube glows between two crushed boxes. At your touch, it hums. Bits of scrap line up by size.",
+        "hint_sensory": "a faint warmth between two green boxes",
         "notice_dc": 1,
         "originZone": "debris_field"
     },
@@ -98,8 +98,8 @@
             "type": "room",
             "id": "df_control_room"
         },
-        "discovery_text": "On the shattered navigation console, a crystal sits in its mount \u2014 the only thing in this room that isn't broken. The Navigator's Lodestone. It tugs toward your hand before you even reach for it, eager to chart a course again.",
-        "hint_sensory": "a directional pull \u2014 faint but insistent, like a compass needle made of light",
+        "discovery_text": "A crystal rests on the broken desk. You reach for it. It leans toward your hand.",
+        "hint_sensory": "a soft pull, like a tug on a thread",
         "notice_dc": 2,
         "originZone": "debris_field"
     },

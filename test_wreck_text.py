@@ -89,3 +89,25 @@ class WreckTests(unittest.TestCase):
         room.description = "We drew the Stabilization Engine on the wall."
         self.reload()
         self.assertEqual(self.game.current_room().description, room.description)
+
+    def test_missed_find_keeps_search_help_local_and_optional(self):
+        self.start("salvage_core")
+        self.game.state["explorer_location"] = "df_cargo_bay"
+        room = self.game.current_room()
+        with redirect_stdout(io.StringIO()) as arrival, patch(
+                "engine.dice.roll_4df", return_value=[-1] * 4):
+            self.game._check_passive_artifact_discovery(room)
+        self.assertIn("warmth", arrival.getvalue())
+        for text in (arrival.getvalue(), self.play("probe warmth"), self.play("hint")):
+            self.assertNotIn("SCAVENGE", text)
+            self.assertNotIn("Salvage Core", text)
+        room.enemies.clear()
+        self.reload()
+        self.assertIn("SCAVENGE", self.play("hint"))
+        self.assertNotIn("salvage_core", self.game.state["artifacts_status"])
+        self.play("south")
+        self.assertNotIn("SCAVENGE", self.play("hint"))
+        with patch("engine.dice.roll_4df", return_value=[1] * 4):
+            self.assertIn("Salvage Core", self.play("north"))
+        self.assertNotIn("SCAVENGE", self.play("hint"))
+        self.assertIn("Salvage Core", self.play("probe warmth"))
